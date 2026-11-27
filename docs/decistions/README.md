@@ -2,7 +2,7 @@
 
 This folder contains the Architecture Decision Records (ADRs) for the Construction Submittal Tracker. Each ADR records one architectural decision: the context that forced it, the decision itself, the alternatives that were rejected, the consequences, and the conditions under which it should be revisited.
 
-All 17 ADRs are currently **Accepted** and share the **Architecture** decision type.
+All 18 ADRs are currently **Accepted** and share the **Architecture** decision type.
 
 ---
 
@@ -22,7 +22,7 @@ All 17 ADRs are currently **Accepted** and share the **Architecture** decision t
 | [0001](ADR-0001_Layered_Architecture_with_Domain-Centric_Dependency_Flow.md) | Layered Architecture with Domain-Centric Dependency Flow | 2026-11-09 | Dependency direction and layer boundaries |
 | [0002](ADR-0002___Unified_Domain_and_Persistence_Model.md) | Unified Domain and Persistence Model | 2026-11-12 | Whether domain and persistence entities are the same classes |
 | [0003](ADR-0003___Repository_Pattern_and_Unit_of_Work_Behind_Application-Owned_Abstractions.md) | Repository Pattern and Unit of Work Behind Application-Owned Abstractions | 2026-11-12 | How Application accesses persistence; where the DbContext lives |
-| [0004](ADR-0004___Feature-Based_Application_Services__No_CQRS__No_MediatR__No_AutoMapper_.md) | Feature-Based Application Services (No CQRS, No MediatR, No AutoMapper) | 2026-11-12 | How Application operations are organized, dispatched, and shaped |
+| [0004](ADR-0004___Feature-Based_Application_Services__No_CQRS__No_MediatR__No_AutoMapper_.md) | Feature-Based Application Services (No CQRS, No MediatR, No AutoMapper) | 2026-11-12 (amended 2026-12-01) | How Application operations are organized, dispatched, and shaped |
 | [0005](ADR-0005___Business_User_Role_as_the_Authoritative_Role_Source.md) | Business User Role as the Authoritative Role Source | 2026-11-12 | Where a user's authoritative role lives and how authorization reads it |
 | [0006](ADR-0006___Cookie-Based_Authentication_with_ASP_NET_Core_Identity__Not_JWT_.md) | Cookie-Based Authentication with ASP.NET Core Identity (Not JWT) | 2026-11-12 | Authentication mechanism and how the principal is carried between requests |
 | [0007](ADR-0007___File_Storage_Behind_an_Application-Owned_Abstraction.md) | File Storage Behind an Application-Owned Abstraction | 2026-11-12 | Storage contract location and default implementation |
@@ -36,6 +36,7 @@ All 17 ADRs are currently **Accepted** and share the **Architecture** decision t
 | [0015](ADR-0015___Server-Rendered_MVC_with_Razor_Views__No_SPA__No_Blazor__.md) | Server-Rendered MVC with Razor Views (No SPA, No Blazor) | 2026-11-12 | UI delivery model |
 | [0016](ADR-0016_Audit-Payload_Associations_Modeled_as_Domain_Entities.md) | Audit-Payload Associations Modeled as Domain Entities | 2026-11-16 | Modeling associations that carry business-meaningful audit data |
 | [0017](ADR-0017_Large_Aggregate_Organization___Partial_Classes_by_Concern__No_Behavior_Extraction.md) | Large Aggregate Organization: Partial Classes by Concern, No Behavior Extraction | 2026-11-19 | Organizing a large aggregate root across files |
+| [0018](ADR-0018_Exceptions_over_Result_Pattern.md) | Exceptions over Result Pattern for Error Handling | 2026-12-01 | How the application signals and propagates operation failures |
 
 ---
 
@@ -57,8 +58,9 @@ All 17 ADRs are currently **Accepted** and share the **Architecture** decision t
 
 ### Application Services and Data
 
-- **ADR-0004** — One service per module, containing both reads and writes. No CQRS, no MediatR, no AutoMapper.
+- **ADR-0004** — One service per module, containing write operations only. Reads are served by query contracts injected directly into controllers. No CQRS, no MediatR, no AutoMapper.
 - **ADR-0012** — Users are identified by `Guid` throughout, from the Identity store through the domain and every layer above it.
+- **ADR-0018** — Failures are signaled by exceptions, not by `Result<T>`. Domain and Application propagate exceptions, and one Web-layer handler maps them to HTTP status codes.
 
 ### Security and Identity
 
@@ -97,17 +99,18 @@ These links are taken from the `Related` line in each ADR.
 | 0015 | 0001, 0004, 0006 |
 | 0016 | 0001, 0002, 0003, 0011, 0013, 0014 |
 | 0017 | 0001, 0011, 0016 |
+| 0018 | 0001, 0004, 0005 |
 
 ---
 
 ## Conventions
 
 - **Filenames** follow `ADR-NNNN_Title.md`. Some filenames contain repeated underscores or hyphens, which come from the original document titles.
-- **Status:** all 17 records are `Accepted`.
+- **Status:** all 18 records are `Accepted`.
 - **Decision type:** `Architecture` for all records.
 - **Dates** are shown as `YYYY-MM-DD`.
 - **Source documents** are Word files (`.docx`) converted to Markdown. The text is unchanged. Section headings were normalized.
 
 ---
 
-*Last updated: 2026-11-26*
+*Last updated: 2026-12-01*
