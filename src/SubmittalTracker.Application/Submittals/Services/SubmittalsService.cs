@@ -28,6 +28,7 @@ public sealed class SubmittalsService : ISubmittalsService
     private readonly ICompanyQueryService _companies;
     private readonly IUserQueryService _users;
     private readonly IFileStorageService _fileStorage;
+    private readonly IFileUploadValidator _fileUploadValidator;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUser;
     private readonly ILogger<SubmittalsService> _logger;
@@ -41,6 +42,7 @@ public sealed class SubmittalsService : ISubmittalsService
         ICompanyQueryService companies,
         IUserQueryService users,
         IFileStorageService fileStorage,
+        IFileUploadValidator fileUploadValidator,
         IUnitOfWork uow,
         ICurrentUserService currentUser,
         ILogger<SubmittalsService> logger)
@@ -53,6 +55,7 @@ public sealed class SubmittalsService : ISubmittalsService
         _companies = companies;
         _users = users;
         _fileStorage = fileStorage;
+        _fileUploadValidator = fileUploadValidator;
         _uow = uow;
         _currentUser = currentUser;
         _logger = logger;
@@ -123,6 +126,9 @@ public sealed class SubmittalsService : ISubmittalsService
         {
             var submittal = await _repository.GetByIdAsync(submittalId, innerCt)
                 ?? throw new NotFoundException(nameof(Submittal), submittalId);
+
+            // Validate before opening the transaction and before touching storage.
+            await _fileUploadValidator.ValidateAsync(content, fileName, contentType, ct: ct);
 
             // Save file bytes first (per File Storage Design PF-01)
             var fileId = await _fileStorage.SaveAsync(content, fileName, contentType, description, innerCt);
@@ -202,6 +208,13 @@ public sealed class SubmittalsService : ISubmittalsService
 
         if (documents.Count == 0)
             throw new InvariantViolationException("At least one document is required to submit a new revision.");
+        
+        // Validate all uploads before opening the transaction.
+        foreach (var upload in documents)
+        {
+            await _fileUploadValidator.ValidateAsync(
+                upload.Content, upload.FileName, upload.ContentType, ct: ct);
+        }
 
         return await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
