@@ -16,8 +16,9 @@ public sealed class UsersService : IUsersService
     private readonly IUserProvisioningService _provisioning;
     private readonly ISubmittalQueryService _submittals;
     private readonly IUnitOfWork _uow;
+    private readonly IClock _clock;
     private readonly ICurrentUserService _currentUser;
-    private readonly IUserSessionManager _sessions;          
+    private readonly IUserSessionManager _sessions;
     private readonly ILogger<UsersService> _logger;
 
     public UsersService(
@@ -26,6 +27,7 @@ public sealed class UsersService : IUsersService
         IUserProvisioningService provisioning,
         ISubmittalQueryService submittals,
         IUnitOfWork uow,
+        IClock clock,
         ICurrentUserService currentUser,
         IUserSessionManager sessions,
         ILogger<UsersService> logger)
@@ -35,6 +37,7 @@ public sealed class UsersService : IUsersService
         _provisioning = provisioning;
         _submittals = submittals;
         _uow = uow;
+        _clock = clock;
         _currentUser = currentUser;
         _sessions = sessions;
         _logger = logger;
@@ -71,6 +74,8 @@ public sealed class UsersService : IUsersService
     {
         EnsureInRole(UserRole.SystemAdministrator);
 
+        var actorId = _currentUser.UserId!.Value;
+
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var user = await _repository.GetByIdAsync(userId, innerCt)
@@ -80,17 +85,29 @@ public sealed class UsersService : IUsersService
                 throw new InvariantViolationException(
                     "Cannot deactivate a user assigned as reviewer on any UnderReview submittal.");
 
-            user.Deactivate(DateTimeOffset.UtcNow);
-
-            // Session concern delegated to the session manager — not to provisioning.
-            await _sessions.InvalidateAllAsync(userId, innerCt);
-
-            _logger.LogInformation(
-                "User {UserId} deactivated by {ActorUserId}",
-                userId, _currentUser.UserId);
-
+            user.Deactivate(_clock.UtcNow);
             return true;
         }, ct);
+
+        // C4 — session invalidation runs OUTSIDE the transaction.
+        // Primary security boundary (login prevention) is already satisfied by deactivation.
+        // If Identity is briefly unavailable, we log a warning rather than roll back the
+        // deactivation — a deactivated user's cookies will fail validation at the next
+        // security-stamp check regardless.
+        try
+        {
+            await _sessions.InvalidateAllAsync(userId, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Failed to invalidate sessions for deactivated user {UserId}. " +
+                "The user is deactivated and cannot log in; active cookies will expire " +
+                "at the next security-stamp validation interval.", userId);
+        }
+
+        _logger.LogInformation(
+            "User {UserId} deactivated by {ActorUserId}", userId, actorId);
     }
 
     public async Task ReactivateAsync(Guid userId, CancellationToken ct = default)

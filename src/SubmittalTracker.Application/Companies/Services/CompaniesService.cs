@@ -14,7 +14,6 @@ namespace SubmittalTracker.Application.Companies.Services;
 public sealed class CompaniesService : ICompaniesService
 {
     private readonly ICompanyRepository _repository;
-    private readonly ICompanyQueryService _query;
     private readonly ISubmittalQueryService _submittals;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUser;
@@ -22,14 +21,12 @@ public sealed class CompaniesService : ICompaniesService
 
     public CompaniesService(
         ICompanyRepository repository,
-        ICompanyQueryService query,
         ISubmittalQueryService submittals,
         IUnitOfWork uow,
         ICurrentUserService currentUser,
         ILogger<CompaniesService> logger)
     {
         _repository = repository;
-        _query = query;
         _submittals = submittals;
         _uow = uow;
         _currentUser = currentUser;
@@ -37,7 +34,7 @@ public sealed class CompaniesService : ICompaniesService
     }
 
     public async Task<CreateCompanyResult> CreateCompanyAsync(
-    CreateCompanyRequest request, CancellationToken ct = default)
+        CreateCompanyRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureInRole(UserRole.SystemAdministrator);

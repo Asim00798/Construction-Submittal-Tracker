@@ -1,8 +1,8 @@
-﻿namespace SubmittalTracker.Application.Submittals.Contracts;
+﻿namespace SubmittalTracker.Application.Shared.Contracts;
 
 /// <summary>
 /// Validates an uploaded file before it is persisted via
-/// <see cref="Shared.Contracts.IFileStorageService"/>. Per File Storage
+/// <see cref="IFileStorageService"/>. Per File Storage
 /// Design v2.0 §7 UF-01 through UF-03: size limit, extension whitelist,
 /// and magic-byte verification. A failed validation must not create a
 /// storage artifact.

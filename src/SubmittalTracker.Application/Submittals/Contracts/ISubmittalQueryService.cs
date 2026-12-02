@@ -23,4 +23,8 @@ public interface ISubmittalQueryService
 
     /// <summary>CROSS-008</summary>
     Task<bool> IsAssignedReviewerOnAnyUnderReviewSubmittalAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>CROSS-005 — true if any submittal in the project references the spec section.</summary>
+    Task<bool> IsSpecSectionReferencedInProjectAsync(
+        Guid projectId, Guid specSectionId, CancellationToken ct = default);
 }

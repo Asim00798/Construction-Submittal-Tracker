@@ -8,4 +8,5 @@ public sealed record DocumentUpload(
     Stream Content,
     string FileName,
     string ContentType,
+    long? Length = null,
     string? Description = null);
