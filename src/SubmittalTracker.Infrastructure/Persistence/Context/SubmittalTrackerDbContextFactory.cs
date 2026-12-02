@@ -25,7 +25,12 @@ public sealed class SubmittalTrackerDbContextFactory : IDesignTimeDbContextFacto
             .UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsAssembly(typeof(SubmittalTrackerDbContext).Assembly.FullName);
-                sql.EnableRetryOnFailure(3);
+
+                // No EnableRetryOnFailure — matches the runtime configuration in
+                // PersistenceExtensions.AddPersistence, where retry is intentionally
+                // disabled because UnitOfWork uses user-initiated transactions without
+                // an execution-strategy wrapper. Keeping design-time and runtime aligned
+                // avoids surprises during migrations.
             })
             .Options;
 
