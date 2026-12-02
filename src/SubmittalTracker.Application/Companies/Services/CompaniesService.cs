@@ -92,7 +92,7 @@ public sealed class CompaniesService : ICompaniesService
                 ?? throw new NotFoundException(nameof(ResponsibleCompany), companyId);
 
             // CROSS-007
-            if (await _submittals.HasActiveSubmittalsForCompanyAsync(companyId, innerCt))
+            if (await _submittals.HasNonTerminalSubmittalsForCompanyAsync(companyId, innerCt))
                 throw new InvariantViolationException(
                     "Cannot archive a company referenced by any active submittal.");
 

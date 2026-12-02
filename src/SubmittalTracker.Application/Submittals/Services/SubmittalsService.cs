@@ -110,8 +110,8 @@ public sealed class SubmittalsService : ISubmittalsService
     }
 
     public async Task<Guid> AddDraftDocumentAsync(
-        Guid submittalId, Stream content, string fileName, string contentType, string? description,
-        CancellationToken ct = default)
+    Guid submittalId, Stream content, string fileName, string contentType, string? description,
+    CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         EnsureInRole(UserRole.Submitter);
@@ -123,6 +123,15 @@ public sealed class SubmittalsService : ISubmittalsService
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
 
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
+            // Pre-check state before writing the file so a doomed request
+            // does not leave an orphan on disk.
+            if (submittal.Status != SubmittalStatus.Draft)
+                throw new InvalidStateTransitionException(
+                    $"Cannot add documents while the submittal is in status {submittal.Status}.");
+
             // File Storage Design PF-01 — file bytes first, then the DB row.
             var fileId = await _fileStorage.SaveAsync(
                 content, fileName, contentType, description, innerCt);
@@ -131,24 +140,28 @@ public sealed class SubmittalsService : ISubmittalsService
 
             _logger.LogInformation(
                 "Document {FileId} added to submittal {SubmittalId} by {ActorUserId}",
-                fileId, submittalId, _currentUser.UserId);
+                fileId, submittalId, actorId);
             return fileId;
         }, ct);
     }
 
     public async Task RemoveDraftDocumentAsync(
-        Guid submittalId, Guid documentId, CancellationToken ct = default)
+    Guid submittalId, Guid documentId, CancellationToken ct = default)
     {
         EnsureInRole(UserRole.Submitter);
 
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
+
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
             submittal.RemoveDocument(documentId);
 
             _logger.LogInformation(
                 "Document {DocumentId} removed from submittal {SubmittalId} by {ActorUserId}",
-                documentId, submittalId, _currentUser.UserId);
+                documentId, submittalId, actorId);
             return true;
         }, ct);
     }
@@ -156,7 +169,7 @@ public sealed class SubmittalsService : ISubmittalsService
     // ── Write — submission ──────────────────────────────────────────
 
     public async Task<SubmitRevisionResult> SubmitInitialRevisionAsync(
-        Guid submittalId, CancellationToken ct = default)
+    Guid submittalId, CancellationToken ct = default)
     {
         EnsureInRole(UserRole.Submitter);
 
@@ -165,7 +178,9 @@ public sealed class SubmittalsService : ISubmittalsService
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
             var project = await LoadProjectAsync(submittal.ProjectId, innerCt);
 
-            var actorId = _currentUser.UserId!.Value;
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
             submittal.SubmitRevision(
                 actorId,
                 _clock.UtcNow,
@@ -181,7 +196,7 @@ public sealed class SubmittalsService : ISubmittalsService
     }
 
     public async Task<SubmitRevisionResult> SubmitNewRevisionAsync(
-        Guid submittalId, IReadOnlyList<DocumentUpload> documents, CancellationToken ct = default)
+    Guid submittalId, IReadOnlyList<DocumentUpload> documents, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(documents);
         EnsureInRole(UserRole.Submitter);
@@ -194,6 +209,15 @@ public sealed class SubmittalsService : ISubmittalsService
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
             var project = await LoadProjectAsync(submittal.ProjectId, innerCt);
 
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
+            // Pre-check state before writing files so a doomed request
+            // does not leave N orphans on disk.
+            if (submittal.Status != SubmittalStatus.RevisionRequired)
+                throw new InvalidStateTransitionException(
+                    $"Cannot submit a new revision while the submittal is in status {submittal.Status}.");
+
             var fileRefs = new List<FileReference>(documents.Count);
             foreach (var upload in documents)
             {
@@ -202,7 +226,6 @@ public sealed class SubmittalsService : ISubmittalsService
                 fileRefs.Add(FileReference.Create(fileId));
             }
 
-            var actorId = _currentUser.UserId!.Value;
             submittal.SubmitRevision(
                 actorId, _clock.UtcNow, project.DefaultReviewPeriodDays, fileRefs);
 
@@ -259,14 +282,16 @@ public sealed class SubmittalsService : ISubmittalsService
     }
 
     public async Task RecordDecisionAsync(
-        Guid submittalId, ReviewDecision decision, string? comments, CancellationToken ct = default)
+    Guid submittalId, ReviewDecision decision, string? comments, CancellationToken ct = default)
     {
         EnsureInRole(UserRole.TechnicalReviewer);
 
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
-            var actorId = _currentUser.UserId!.Value;
+
+            // CROSS-010 — project membership
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
 
             // A4 — 403 only when the caller is provably not authorized for the current
             // review cycle. Wrong-state is left to the domain (400), preserving the
@@ -287,14 +312,17 @@ public sealed class SubmittalsService : ISubmittalsService
     }
 
     public async Task AcknowledgeAsync(
-        Guid submittalId, string? comments, CancellationToken ct = default)
+    Guid submittalId, string? comments, CancellationToken ct = default)
     {
         EnsureInRole(UserRole.Submitter);
 
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
-            var actorId = _currentUser.UserId!.Value;
+
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
             submittal.Acknowledge(actorId, comments, _clock.UtcNow);
 
             _logger.LogInformation(
@@ -353,7 +381,10 @@ public sealed class SubmittalsService : ISubmittalsService
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
-            var actorId = _currentUser.UserId!.Value;
+
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
             submittal.Withdraw(reason, actorId, _clock.UtcNow);
 
             _logger.LogInformation(
@@ -369,7 +400,10 @@ public sealed class SubmittalsService : ISubmittalsService
         await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
-            var actorId = _currentUser.UserId!.Value;
+
+            // CROSS-010
+            var actorId = await EnsureCallerIsProjectMemberAsync(submittal.ProjectId, innerCt);
+
             submittal.Abandon(reason, actorId, _clock.UtcNow);
 
             _logger.LogInformation(

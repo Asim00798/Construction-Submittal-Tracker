@@ -19,7 +19,7 @@ public interface ISubmittalQueryService
     Task<bool> HasNonTerminalSubmittalsAsync(Guid projectId, CancellationToken ct = default);
 
     /// <summary>CROSS-007</summary>
-    Task<bool> HasActiveSubmittalsForCompanyAsync(Guid companyId, CancellationToken ct = default);
+    Task<bool> HasNonTerminalSubmittalsForCompanyAsync(Guid companyId, CancellationToken ct = default);
 
     /// <summary>CROSS-008</summary>
     Task<bool> IsAssignedReviewerOnAnyUnderReviewSubmittalAsync(Guid userId, CancellationToken ct = default);

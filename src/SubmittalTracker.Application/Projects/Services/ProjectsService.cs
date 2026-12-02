@@ -50,23 +50,30 @@ public sealed class ProjectsService : IProjectsService
     // ── Project lifecycle ───────────────────────────────────────────
 
     public async Task<CreateProjectResult> CreateProjectAsync(
-        CreateProjectRequest request, CancellationToken ct = default)
+    CreateProjectRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureInRole(UserRole.ProjectManager);
 
-        return await _uow.ExecuteInTransactionAsync(async _ =>
+        return await _uow.ExecuteInTransactionAsync(innerCt =>
         {
             var project = Project.Create(
                 request.Number, request.Name, request.DefaultReviewPeriodDays);
+
+            var actorId = _currentUser.UserId!.Value;
+
+            // Creator auto-membership: without this the creating PM would be locked
+            // out of the project they just created — every subsequent PM operation
+            // runs EnsureCallerIsProjectMemberAsync (CROSS-010), which would fail.
+            project.AddMember(actorId, actorId, _clock.UtcNow);
 
             _repository.Add(project);
 
             _logger.LogInformation(
                 "Project {ProjectId} ({Number}) created by {ActorUserId}",
-                project.Id, project.Number, _currentUser.UserId);
+                project.Id, project.Number, actorId);
 
-            return await Task.FromResult(new CreateProjectResult { ProjectId = project.Id });
+            return Task.FromResult(new CreateProjectResult { ProjectId = project.Id });
         }, ct);
     }
 
