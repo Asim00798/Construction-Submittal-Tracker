@@ -26,23 +26,25 @@ public sealed class RevisionConfiguration : BaseEntityConfiguration<Revision>
         builder.Property(r => r.ReturnByDate).HasColumnName("ReturnByDate").HasColumnType("date").IsRequired(false);
         builder.Property(r => r.PlannedReturnByDate).HasColumnName("PlannedReturnByDate").HasColumnType("date").IsRequired(false);
 
-        // Own children (Revision → SubmittalDocument, ReturnByOverride, Review, Acknowledgement).
-        // The cascade delete behavior for each child is declared here (Revision is the parent
-        // for those relationships). The child configs do NOT redeclare it.
+        // Own children.
+        // Documents is public → lambda form.
         builder.HasMany(r => r.Documents)
             .WithOne()
             .HasForeignKey(d => d.RevisionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany<ReturnByOverride>()
+        // ReturnByOverrides is internal → string-name form (matches the Navigation()
+        // call below). EF's convention does not discover internal navigations.
+        builder.HasMany<ReturnByOverride>("ReturnByOverrides")
             .WithOne()
             .HasForeignKey(o => o.RevisionId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(r => r.Review)
-                .WithOne()
-                .HasForeignKey<Review>("RevisionId")     //string — targets shadow property
-                .OnDelete(DeleteBehavior.Cascade);
+            .WithOne()
+            .HasForeignKey<Review>("RevisionId")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(r => r.Acknowledgement)
             .WithOne()
@@ -53,7 +55,6 @@ public sealed class RevisionConfiguration : BaseEntityConfiguration<Revision>
         builder.Navigation("ReturnByOverrides").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // NON-PARENT FK: Revision.SubmittedByUserId → Users
-        // (The Submittal→Revision FK is declared in SubmittalConfiguration; do NOT redeclare here.)
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(r => r.SubmittedByUserId)

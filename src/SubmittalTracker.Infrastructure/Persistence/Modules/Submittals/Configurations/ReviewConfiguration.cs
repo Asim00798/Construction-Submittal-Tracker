@@ -31,12 +31,13 @@ public sealed class ReviewConfiguration : BaseEntityConfiguration<Review>
         builder.Property(r => r.DecidedAt).HasColumnName("DecidedAt").HasColumnType("datetimeoffset(7)").IsRequired(false);
 
         // The RevisionId shadow property and its implicit unique index are created
-        // by RevisionConfiguration's HasOne(r => r.Review).HasForeignKey<Review>("RevisionId")
-        // — do NOT redeclare either here. A duplicate declaration would conflict
-        // under config-order changes.
+        // by RevisionConfiguration's HasOne(r => r.Review).HasForeignKey<Review>("RevisionId").
 
-        // Own children (Review → ReviewReassignment)
-        builder.HasMany<ReviewReassignment>()
+        // Own children (Review → ReviewReassignment).
+        // Review.Reassignments is internal — EF's convention does not discover internal
+        // navigations, so the string-name overload registers the navigation explicitly.
+        // This must match the string in builder.Navigation(...) below.
+        builder.HasMany<ReviewReassignment>("Reassignments")
             .WithOne()
             .HasForeignKey(rr => rr.ReviewId)
             .OnDelete(DeleteBehavior.Cascade);
