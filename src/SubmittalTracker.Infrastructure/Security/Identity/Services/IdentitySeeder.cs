@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SubmittalTracker.Application.Users.Contracts;
@@ -11,7 +11,7 @@ namespace SubmittalTracker.Infrastructure.Security.Identity.Services;
 /// <summary>
 /// Seeds the initial System Administrator account on first startup.
 /// Idempotent: no-ops if any user already exists. The seed password is read from
-/// configuration (<c>Identity:Seed:AdminPassword</c>) � never hardcoded.
+/// configuration (<c>Identity:Seed:AdminPassword</c>) — never hardcoded.
 /// <para>
 /// Called from <c>Program.cs</c> in a startup scope:
 /// <code>
@@ -41,16 +41,53 @@ public sealed class IdentitySeeder
 
     public async Task SeedAsync(CancellationToken ct = default)
     {
-        // Idempotent: nothing to do if any user already exists.
-        if (await _context.BusinessUsers.AnyAsync(ct))
+        // 1. Idempotent — nothing to do if any user already exists.
+        if (await HasAnyUsersAsync(ct))
         {
             _logger.LogDebug("IdentitySeeder: users already exist, skipping seed.");
             return;
         }
 
-        var email = _configuration["Identity:Seed:AdminEmail"];
-        var password = _configuration["Identity:Seed:AdminPassword"];
-        var displayName = _configuration["Identity:Seed:AdminDisplayName"] ?? "System Administrator";
+        // 2. Read and validate seed configuration. Missing config is a legitimate
+        //    operational state (deferred admin provisioning), not an error.
+        if (!TryLoadSeedConfiguration(out var email, out var password, out var displayName))
+            return;
+
+        // 3. Provision the initial admin. A provisioning failure is logged but not
+        //    rethrown — starting without an admin is recoverable by fixing configuration.
+        if (!await TryProvisionAdminAsync(email, displayName, password, ct))
+            return;
+
+        // 4. Log success.
+        _logger.LogWarning(
+            "IdentitySeeder: initial System Administrator '{Email}' created. " +
+            "Change the seed password immediately after first login.",
+            email);
+    }
+
+    // ── Extracted helpers ───────────────────────────────────────────
+
+    /// <summary>
+    /// True when at least one business user exists. Uses the identity-only index;
+    /// the count is irrelevant — only existence matters.
+    /// </summary>
+    private Task<bool> HasAnyUsersAsync(CancellationToken ct) =>
+        _context.BusinessUsers.AnyAsync(ct);
+
+    /// <summary>
+    /// Reads the three seed settings and validates that the two required ones are
+    /// present. <paramref name="displayName"/> is optional (falls back to a default).
+    /// Returns <c>false</c> (after logging) when required settings are missing —
+    /// this is a legitimate operational state, not a failure.
+    /// </summary>
+    private bool TryLoadSeedConfiguration(
+        out string email,
+        out string password,
+        out string displayName)
+    {
+        email = _configuration["Identity:Seed:AdminEmail"] ?? string.Empty;
+        password = _configuration["Identity:Seed:AdminPassword"] ?? string.Empty;
+        displayName = _configuration["Identity:Seed:AdminDisplayName"] ?? "System Administrator";
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
@@ -58,18 +95,29 @@ public sealed class IdentitySeeder
                 "IdentitySeeder: no users exist but Identity:Seed:AdminEmail / " +
                 "Identity:Seed:AdminPassword are not configured. Skipping initial admin seed. " +
                 "Configure these values to enable first login.");
-            return;
+            return false;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to provision the initial admin. Returns <c>true</c> on success,
+    /// <c>false</c> when provisioning fails with a domain exception (invalid email,
+    /// display name, or password policy violation). Never rethrows — the app can
+    /// start without an admin and the operator can fix the configuration.
+    /// </summary>
+    private async Task<bool> TryProvisionAdminAsync(
+        string email,
+        string displayName,
+        string password,
+        CancellationToken ct)
+    {
         try
         {
             await _provisioning.CreateUserAsync(
                 email, displayName, UserRole.SystemAdministrator, password, ct);
-
-            _logger.LogWarning(
-                "IdentitySeeder: initial System Administrator '{Email}' created. " +
-                "Change the seed password immediately after first login.",
-                email);
+            return true;
         }
         catch (DomainException ex)
         {
@@ -80,13 +128,7 @@ public sealed class IdentitySeeder
                 "(12+ chars, uppercase, lowercase, digit, symbol). The app will start without " +
                 "an admin account; configure a valid seed password and restart.",
                 email);
-
-            // Do NOT rethrow � starting without admin is recoverable by fixing config + restart.
+            return false;
         }
-
-        _logger.LogWarning(
-            "IdentitySeeder: initial System Administrator '{Email}' created. " +
-            "Change the seed password immediately after first login.",
-            email);
     }
 }
