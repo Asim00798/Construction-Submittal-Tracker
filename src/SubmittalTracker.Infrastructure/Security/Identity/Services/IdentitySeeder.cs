@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using SubmittalTracker.Application.Shared.Exceptions;
 using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Shared.Exceptions;
 using SubmittalTracker.Domain.Users.Enums;
@@ -108,10 +109,10 @@ public sealed class IdentitySeeder
     /// start without an admin and the operator can fix the configuration.
     /// </summary>
     private async Task<bool> TryProvisionAdminAsync(
-        string email,
-        string displayName,
-        string password,
-        CancellationToken ct)
+    string email,
+    string displayName,
+    string password,
+    CancellationToken ct)
     {
         try
         {
@@ -121,12 +122,19 @@ public sealed class IdentitySeeder
         }
         catch (DomainException ex)
         {
-            _logger.LogError(
-                ex,
-                "IdentitySeeder: could not create initial admin '{Email}' with the configured " +
-                "password. Check Identity:Seed:AdminPassword meets the password policy " +
-                "(12+ chars, uppercase, lowercase, digit, symbol). The app will start without " +
-                "an admin account; configure a valid seed password and restart.",
+            _logger.LogError(ex,
+                "IdentitySeeder: could not create initial admin '{Email}'. " +
+                "The app will start without an admin account; fix the seed configuration " +
+                "and restart. Reason: {Reason}",
+                email, ex.Message);
+            return false;
+        }
+        catch (ConflictException ex)
+        {
+            _logger.LogError(ex,
+                "IdentitySeeder: seed email '{Email}' already exists in AspNetUsers but no " +
+                "business user exists — data inconsistency (orphaned Identity row). " +
+                "The app will start without an admin. Manually reconcile AspNetUsers and Users.",
                 email);
             return false;
         }
