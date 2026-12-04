@@ -1,8 +1,9 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SubmittalTracker.Application.Shared.Contracts;
+using SubmittalTracker.Infrastructure.Time.Services;
 
-namespace SubmittalTracker.Infrastructure.Time;
+namespace SubmittalTracker.Infrastructure.Time.Extensions;
 
 public static class TimeExtension
 {
