@@ -12,7 +12,8 @@ public static class PersistenceInterceptorsExtension
     /// <para>
     /// Both are scoped to match the DbContext's lifetime. A scoped interceptor gets a
     /// fresh instance per request, which is required for <see cref="BaseEntityAuditInterceptor"/>
-    /// because it reads the current user's identity from the scoped HttpContext.
+    /// because it reads the current user's identity from <see cref="IHttpContextAccessor"/>
+    /// at the moment of SaveChanges.
     /// </para>
     /// </summary>
     public static IServiceCollection AddPersistenceInterceptors(this IServiceCollection services)
