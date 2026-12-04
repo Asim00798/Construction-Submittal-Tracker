@@ -5,7 +5,7 @@ using SubmittalTracker.Infrastructure.FileStorage.Extensions;
 using SubmittalTracker.Infrastructure.Logging;
 using SubmittalTracker.Infrastructure.Security.CookieAuthentication.Extensions;
 using SubmittalTracker.Infrastructure.Security.Identity.Extensions;
-using SubmittalTracker.Infrastructure.Time;
+using SubmittalTracker.Infrastructure.Time.Extensions;
 
 namespace SubmittalTracker.Infrastructure.DependencyInjection;
 
@@ -35,11 +35,8 @@ public static class InfrastructureDependency
         // File storage (IFileStorageService -> LocalFileStorageService)
         services.AddFileStorage(configuration);
 
-        // Logging — request-scoped ambient context. Serilog config is applied on the
-        // builder via AddInfrastructureLogging; this registration is the IAppContext
-        // implementation only.
+        // Logging — request-scoped ambient context
         services.AddHttpContextAccessor();
-        services.AddScoped<IAppContext, ApplicationContext>();
 
         return services;
     }

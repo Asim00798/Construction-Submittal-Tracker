@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Options;
 using SubmittalTracker.Application.Shared.Contracts;
 
-namespace SubmittalTracker.Infrastructure.Time;
+namespace SubmittalTracker.Infrastructure.Time.Services;
 
 internal sealed class SystemClock : IClock
 {
