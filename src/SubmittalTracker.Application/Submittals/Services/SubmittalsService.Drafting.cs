@@ -128,13 +128,16 @@ public sealed partial class SubmittalsService
     /// so non-members cannot probe status by observing error differences.
     /// </summary>
     private async Task<ProjectDetailsDto> GetActiveProjectForSubmissionAsync(
-        Guid projectId, Guid actorId, CancellationToken ct)
+    Guid projectId, Guid actorId, CancellationToken ct)
     {
-        var project = await LoadProjectAsync(projectId, ct);
-
+        // Membership first. A nonexistent project has no membership rows, so a
+        // non-member gets AuthorizationException regardless of project existence —
+        // no leak of existence via error type.
         if (!await _projects.IsMemberAsync(projectId, actorId, ct))
             throw new AuthorizationException(
                 "You must be a member of the project to create a submittal.");
+
+        var project = await LoadProjectAsync(projectId, ct);
 
         if (project.Status != ProjectStatus.Active)
             throw new InvariantViolationException(
