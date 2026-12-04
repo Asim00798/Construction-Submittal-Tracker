@@ -9,7 +9,7 @@ using SubmittalTracker.Infrastructure.Persistence.Context;
 
 #nullable disable
 
-namespace SubmittalTracker.Infrastructure.Migrations
+namespace SubmittalTracker.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(SubmittalTrackerDbContext))]
     [Migration("20261203225248_InitialCreate")]
