@@ -1,0 +1,28 @@
+﻿@model UserDeactivateViewModel
+@{
+    ViewData["Title"] = $"Deactivate {Model.DisplayName}";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>Deactivate @Model.DisplayName</h1>
+
+<div class="alert alert-warning mt-3">
+    <p class="mb-0">
+        Deactivating prevents this user from signing in. Their active sessions
+        will be invalidated within 5 minutes. Historical records attributed to
+        this user remain visible.
+    </p>
+    <p class="mb-0 mt-2">
+        Deactivation is blocked while the user is assigned as reviewer on any
+        submittal that is currently Under Review (CROSS-008). Reassign those
+        submittals first.
+    </p>
+</div>
+
+<form asp-action="Deactivate" asp-route-id="@Model.UserId" method="post">
+    <button type="submit" class="btn btn-danger">Deactivate</button>
+    <a asp-action="Details" asp-route-id="@Model.UserId" class="btn btn-link">Cancel</a>
+</form>

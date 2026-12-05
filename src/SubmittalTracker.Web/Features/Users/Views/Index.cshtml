@@ -1,1 +1,82 @@
-﻿
+﻿@model UserListViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Users</h1>
+    <a asp-action="Create" class="btn btn-primary">Create User</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Search by name or email..." />
+    </div>
+    <div class="col-md-3">
+        <select name="roleFilter" class="form-select">
+            <option value="">All roles</option>
+            @foreach (UserRole role in Enum.GetValues<UserRole>())
+            {
+                <option value="@role" selected="@(Model.RoleFilter == role ? "selected" : null)">
+                    @RoleLabelFormatter.Format(role)
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="statusFilter" class="form-select">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(Model.StatusFilter == UserStatus.Active ? "selected" : null)">Active</option>
+            <option value="Deactivated" selected="@(Model.StatusFilter == UserStatus.Deactivated ? "selected" : null)">Deactivated</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filter</button>
+    </div>
+</form>
+
+@if (Model.Pager.Items.Count == 0)
+{
+    <div class="alert alert-info">No users found.</div>
+}
+else
+{
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th style="width: 12rem;">Role</th>
+                <th style="width: 8rem;">Status</th>
+                <th class="text-end" style="width: 20rem;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Pager.Items)
+            {
+                <tr>
+                    <td>@item.DisplayName</td>
+                    <td class="text-muted small">@item.Email</td>
+                    <td>@item.RoleLabel</td>
+                    <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-id="@item.UserId" class="btn btn-sm btn-outline-primary">Details</a>
+                        @if (item.IsActive)
+                        {
+                            <a asp-action="ResetPassword" asp-route-id="@item.UserId" class="btn btn-sm btn-outline-secondary">Reset password</a>
+                            <a asp-action="Deactivate" asp-route-id="@item.UserId" class="btn btn-sm btn-outline-danger">Deactivate</a>
+                        }
+                        else
+                        {
+                            <form asp-action="Reactivate" asp-route-id="@item.UserId" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Reactivate</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @await Html.PartialAsync("_Pager", Model.Pager.Pager)
+}
