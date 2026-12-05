@@ -1,27 +1,44 @@
+using Serilog;
+using SubmittalTracker.Application.DependencyInjection;
+using SubmittalTracker.Application.Users.Contracts;
+using SubmittalTracker.Application.Users.Services;
+using SubmittalTracker.Infrastructure.DependencyInjection;
+using SubmittalTracker.Infrastructure.Logging;
+using SubmittalTracker.Infrastructure.Security.Identity.Services;
+using SubmittalTracker.Web.Extensions;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddControllersWithViews();
+// Serilog must be configured before any other registration so startup logs
+// (DI validation, seeding) are captured by the configured sinks.
+builder.AddInfrastructureLogging();
+
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddApplicationServices(typeof(IUsersService).Assembly);
+builder.Services.AddWebServices();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
+app.UseWebPipeline();
+
+// Startup tasks. Migrations are applied manually before deployment
+// (`dotnet ef database update`); only seeding runs here.
+using (var scope = app.Services.CreateScope())
 {
-    app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+    await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
 }
 
-app.UseHttpsRedirection();
-app.UseStaticFiles();
-
-app.UseRouting();
-
-app.UseAuthorization();
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
-
-app.Run();
+try
+{
+    Log.Information("Starting {App}", "SubmittalTracker.Web");
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
