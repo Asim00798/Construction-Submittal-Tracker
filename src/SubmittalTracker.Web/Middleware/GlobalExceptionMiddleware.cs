@@ -21,15 +21,20 @@ namespace SubmittalTracker.Web.Middleware;
 /// (EH-05).
 /// </para>
 /// <para>
-/// Must be registered <b>early</b> in the pipeline — before <c>UseHttpsRedirection</c>,
-/// <c>UseStaticFiles</c>, <c>UseRouting</c>, <c>UseAuthentication</c>, and
-/// <c>UseEndpoints</c> (EH-01). Otherwise exceptions thrown by those middlewares
-/// will not be caught and logged.
+/// Must be registered <b>after</b> <c>CorrelationIdMiddleware</c> (so the
+/// correlation ID is in scope when exceptions are caught) and <b>before</b>
+/// <c>UseHttpsRedirection</c>, <c>UseStaticFiles</c>, <c>UseRouting</c>,
+/// <c>UseAuthentication</c>, and <c>UseEndpoints</c> (EH-01). Otherwise exceptions
+/// thrown by those middlewares will not be caught and logged, or the correlation
+/// ID will be missing from the error response.
 /// </para>
 /// <para>
 /// The HTML error path re-executes the pipeline to <c>/Home/Error</c>, which must
 /// be a <c>[AllowAnonymous]</c> MVC action that reads the exception context from
 /// <see cref="HttpContext.Items"/> using the keys in <see cref="ErrorItemKeys"/>.
+/// The action may return <c>View(...)</c> normally — this middleware restores the
+/// mapped status code after re-execution, so an accidental 200 from MVC is
+/// corrected.
 /// </para>
 /// </summary>
 public sealed class GlobalExceptionMiddleware
@@ -39,6 +44,12 @@ public sealed class GlobalExceptionMiddleware
     /// context from <see cref="HttpContext.Items"/> using <see cref="ErrorItemKeys"/>.
     /// </summary>
     private const string ErrorPath = "/Home/Error";
+
+    /// <summary>
+    /// Response header set by <c>CorrelationIdMiddleware</c>. Restored here after
+    /// <see cref="ResetResponse"/> clears the header collection.
+    /// </summary>
+    private const string CorrelationIdHeader = "X-Correlation-ID";
 
     /// <summary>
     /// Sentinel placed in <see cref="HttpContext.Items"/> while the pipeline is being
@@ -101,7 +112,7 @@ public sealed class GlobalExceptionMiddleware
         }
 
         // Reset the response state so the error rendering has a clean slate.
-        ResetResponse(context, statusCode);
+        ResetResponse(context, statusCode, correlationId);
 
         // Content negotiation — EH-02 ("renders ... error page or JSON response").
         if (WantsJson(context.Request))
@@ -184,12 +195,14 @@ public sealed class GlobalExceptionMiddleware
         int statusCode,
         string? correlationId)
     {
+        // RFC 7807 instance is intentionally omitted: the correlationId extension
+        // identifies the specific occurrence; request-path would just duplicate the
+        // endpoint identity and misrepresent the field's purpose.
         var problem = new ProblemDetails
         {
             Status = statusCode,
             Title = ReasonPhrases.GetReasonPhrase(statusCode),
             Detail = BuildClientDetail(ex),
-            Instance = context.Request.Path.Value,
         };
 
         if (correlationId is not null)
@@ -248,6 +261,12 @@ public sealed class GlobalExceptionMiddleware
             // Re-run downstream middleware with the new path. Routing will match
             // the error action; MVC renders Views/Shared/Error.cshtml.
             await _next(context);
+
+            // MVC may have reset the status code to 200 when the error action
+            // returned a plain View(...). Restore the mapped status so callers and
+            // monitoring see the correct outcome.
+            if (!context.Response.HasStarted)
+                context.Response.StatusCode = statusCode;
         }
         catch (Exception innerEx)
         {
@@ -265,20 +284,38 @@ public sealed class GlobalExceptionMiddleware
 
     // ── Response helpers ────────────────────────────────────────────
 
-    private static void ResetResponse(HttpContext context, int statusCode)
+    /// <summary>
+    /// Clears response state so error rendering starts clean, then restores the
+    /// correlation-ID header that <c>CorrelationIdMiddleware</c> set on the response
+    /// before the exception occurred. Without the restore, clients scraping headers
+    /// lose the diagnostic link to server logs.
+    /// </summary>
+    private static void ResetResponse(
+        HttpContext context, int statusCode, string? correlationId)
     {
         context.Response.Headers.Clear();
         context.Response.StatusCode = statusCode;
         context.Response.ContentLength = null;
         context.Response.ContentType = null;
+
+        if (correlationId is not null)
+            context.Response.Headers[CorrelationIdHeader] = correlationId;
     }
 
     private static async Task WritePlainTextFallbackAsync(HttpContext context, int statusCode)
     {
         if (context.Response.HasStarted) return;
 
-        ResetResponse(context, statusCode);
+        var correlationId = context.Items[ContextKeys.CorrelationId] as string;
+
+        context.Response.Headers.Clear();
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentLength = null;
         context.Response.ContentType = MediaTypeNames.Text.Plain;
+
+        if (correlationId is not null)
+            context.Response.Headers[CorrelationIdHeader] = correlationId;
+
         await context.Response.WriteAsync(
             "An unexpected error occurred while processing your request.");
     }
