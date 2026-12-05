@@ -52,10 +52,7 @@
                 Error = TempData["Error"] as string
                 })
 
-        @if (IsSectionDefined("Breadcrumbs"))
-        {
-            @await RenderSectionAsync("Breadcrumbs", required: false)
-        }
+        @await RenderSectionAsync("Breadcrumbs", required: false)
 
         <main role="main" class="pb-3">
             @RenderBody()

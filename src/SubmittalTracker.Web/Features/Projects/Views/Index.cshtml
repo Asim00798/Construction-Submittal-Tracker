@@ -1,0 +1,60 @@
+@model ProjectListViewModel
+@{
+    ViewData["Title"] = "Projects";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Projects</h1>
+    <a asp-action="Create" class="btn btn-primary">Create Project</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-md-6">
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Search by number or name..." />
+    </div>
+    <div class="col-md-3">
+        <select name="statusFilter" class="form-select">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(Model.StatusFilter == ProjectStatus.Active ? "selected" : null)">Active</option>
+            <option value="Archived" selected="@(Model.StatusFilter == ProjectStatus.Archived ? "selected" : null)">Archived</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filter</button>
+    </div>
+</form>
+
+@if (Model.Pager.Items.Count == 0)
+{
+    <div class="alert alert-info">No projects found. You can only see projects you are a member of.</div>
+}
+else
+{
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th style="width: 10rem;">Number</th>
+                <th>Name</th>
+                <th style="width: 8rem;">Review period</th>
+                <th style="width: 8rem;">Status</th>
+                <th class="text-end" style="width: 8rem;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Pager.Items)
+            {
+                <tr>
+                    <td><code>@item.Number</code></td>
+                    <td>@item.Name</td>
+                    <td>@item.DefaultReviewPeriodDays days</td>
+                    <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-id="@item.ProjectId" class="btn btn-sm btn-outline-primary">Details</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @await Html.PartialAsync("_Pager", Model.Pager.Pager)
+}
