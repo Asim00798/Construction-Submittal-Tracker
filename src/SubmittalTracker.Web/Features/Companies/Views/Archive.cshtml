@@ -1,0 +1,39 @@
+@model CompanyArchiveViewModel
+@{
+    ViewData["Title"] = Model.IsArchive ? "Archive Company" : "Reactivate Company";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>@(Model.IsArchive ? "Archive" : "Reactivate") @Model.Name</h1>
+
+<div class="alert @(Model.IsArchive ? "alert-warning" : "alert-info") mt-3">
+    @if (Model.IsArchive)
+    {
+        <p class="mb-0">
+            Archiving prevents this company from being referenced by new submittals.
+            Existing submittals that reference it continue to display normally.
+        </p>
+    }
+    else
+    {
+        <p class="mb-0">Reactivating makes this company available for selection in new submittals.</p>
+    }
+</div>
+
+@if (Model.IsArchive)
+{
+    <form asp-action="Archive" asp-route-id="@Model.CompanyId" method="post">
+        <button type="submit" class="btn btn-warning">Archive</button>
+        <a asp-action="Details" asp-route-id="@Model.CompanyId" class="btn btn-link">Cancel</a>
+    </form>
+}
+else
+{
+    <form asp-action="Reactivate" asp-route-id="@Model.CompanyId" method="post">
+        <button type="submit" class="btn btn-success">Reactivate</button>
+        <a asp-action="Details" asp-route-id="@Model.CompanyId" class="btn btn-link">Cancel</a>
+    </form>
+}
