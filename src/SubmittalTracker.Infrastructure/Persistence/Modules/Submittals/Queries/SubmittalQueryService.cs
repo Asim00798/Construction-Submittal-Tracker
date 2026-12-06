@@ -73,6 +73,7 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
                 SubmittalId = s.Id,
                 Number = s.Number.SpecSectionCode.Code + "-" + s.Number.Sequence.ToString("D3"),
                 Title = s.Title,
+                Type = s.Type,
                 Status = s.Status,
                 ProjectId = s.ProjectId,
                 SpecSectionId = s.SpecSectionId,

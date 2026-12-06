@@ -7,6 +7,7 @@ public sealed record SubmittalDetailsDto
     public Guid SubmittalId { get; init; }
     public string Number { get; init; } = null!;
     public string Title { get; init; } = null!;
+    public SubmittalType Type { get; init; }
     public SubmittalStatus Status { get; init; }
     public Guid ProjectId { get; init; }
     public Guid SpecSectionId { get; init; }
