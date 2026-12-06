@@ -1,1 +1,248 @@
-﻿
+﻿@model SubmittalDetailsViewModel
+@{
+    ViewData["Title"] = Model.Number;
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="mb-1"><code>@Model.Number</code> - @Model.Title</h1>
+        @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
+        <span class="ms-2 text-muted">@Model.TypeLabel</span>
+    </div>
+    <div>
+        @if (Model.Actions.CanAssignReviewer)
+        {
+            <a asp-action="AssignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Assign reviewer</a>
+        }
+        @if (Model.Actions.CanReassignReviewer)
+        {
+            <a asp-action="ReassignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Reassign reviewer</a>
+        }
+        @if (Model.Actions.CanRecordDecision)
+        {
+            <a asp-action="RecordDecision" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Record decision</a>
+        }
+        @if (Model.Actions.CanAcknowledge)
+        {
+            <a asp-action="Acknowledge" asp-route-id="@Model.SubmittalId" class="btn btn-success">Acknowledge</a>
+        }
+        @if (Model.Actions.CanSubmitInitial)
+        {
+            <a asp-action="SubmitInitial" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit</a>
+        }
+        @if (Model.Actions.CanSubmitNewRevision)
+        {
+            <a asp-action="SubmitRevision" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit revision</a>
+        }
+        @if (Model.Actions.CanSetPlannedReturnByDate || Model.Actions.CanOverrideReturnByDate)
+        {
+            <a asp-action="ReturnBy" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Return-By date</a>
+        }
+        @if (Model.Actions.CanWithdraw)
+        {
+            <a asp-action="Withdraw" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Withdraw</a>
+        }
+        @if (Model.Actions.CanAbandon)
+        {
+            <a asp-action="Abandon" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Abandon</a>
+        }
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Project</dt>
+            <dd class="col-sm-9">@Model.ProjectName</dd>
+
+            <dt class="col-sm-3">Spec section</dt>
+            <dd class="col-sm-9">@Model.SpecSectionDisplay</dd>
+
+            <dt class="col-sm-3">Responsible company</dt>
+            <dd class="col-sm-9">@Model.CompanyName</dd>
+
+            <dt class="col-sm-3">Created</dt>
+            <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+
+            @if (Model.ClosedAt.HasValue)
+            {
+                <dt class="col-sm-3">Closed</dt>
+                <dd class="col-sm-9">@Model.ClosedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+@if (Model.Actions.CanAddDocument)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5">Add document</h2>
+            <form asp-action="AddDocument" asp-route-id="@Model.SubmittalId" method="post" enctype="multipart/form-data" class="row g-2 mt-2">
+                <div class="col-md-6">
+                    <input type="file" name="File" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <input type="text" name="Description" class="form-control" placeholder="Description (optional)" maxlength="500" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary w-100">Upload</button>
+                </div>
+            </form>
+            <div class="form-text mt-2">PDF, DWG, DOCX, XLSX, PNG, JPG, ZIP. Max 100 MB per file.</div>
+        </div>
+    </div>
+}
+
+<h2 class="h5 mt-4">Revisions</h2>
+
+@if (Model.Revisions.Count == 0)
+{
+    <p class="text-muted">No revisions yet.</p>
+}
+else
+{
+    foreach (var rev in Model.Revisions)
+    {
+        <div class="card mb-3 @(rev.IsCurrent ? "border-primary" : "")">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>
+                    <strong>Revision @rev.RevisionNumber</strong>
+                    @if (rev.IsCurrent)
+                    {
+                        <span class="badge bg-primary ms-2">Current</span>
+                    }
+        </span>
+        <span>@await Html.PartialAsync("_StatusBadge", rev.DecisionBadge)</span>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-2">
+            <dt class="col-sm-3">Submitted</dt>
+            <dd class="col-sm-9">
+                @(rev.SubmittedAt.HasValue
+                                ? $"{rev.SubmittedAt.Value.ToLocalTime():yyyy-MM-dd HH:mm} by {rev.SubmittedByName ?? "unknown"}"
+                                : "Not yet submitted")
+            </dd>
+
+                    <dt class="col-sm-3">Return-By</dt>
+                    <dd class="col-sm-9">
+                @if (rev.ReturnByDate.HasValue)
+                        {
+                            <span class="@(rev.IsOverdue ? "text-danger fw-bold" : "")">
+                                @rev.ReturnByDate.Value.ToString("yyyy-MM-dd")
+                                @(rev.IsOverdue ? "(overdue)" : "")
+                            </span>
+                        }
+                        else
+                        {
+                            <span>Not set</span>
+                        }
+                        @if (rev.PlannedReturnByDate.HasValue)
+                        {
+                            <span class="text-muted small ms-2">(planned: @rev.PlannedReturnByDate.Value.ToString("yyyy-MM-dd"))</span>
+                        }
+                    </dd>
+
+                    @if (rev.ReviewerName is not null)
+                    {
+                        <dt class="col-sm-3">Reviewer</dt>
+                        <dd class="col-sm-9">@rev.ReviewerName</dd>
+                    }
+
+                    @if (rev.DecidedAt.HasValue)
+                    {
+                        <dt class="col-sm-3">Decided</dt>
+                        <dd class="col-sm-9">@rev.DecidedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+                    }
+
+                    @if (!string.IsNullOrEmpty(rev.Comments))
+                    {
+                        <dt class="col-sm-3">Comments</dt>
+                        <dd class="col-sm-9">@rev.Comments</dd>
+                    }
+
+                    @if (rev.AcknowledgedAt.HasValue)
+                    {
+                        <dt class="col-sm-3">Acknowledged</dt>
+                        <dd class="col-sm-9">@rev.AcknowledgedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+                    }
+                </dl>
+
+                <h3 class="h6 mt-3">Documents (@rev.Documents.Count)</h3>
+                @if (rev.Documents.Count == 0)
+                {
+                    <p class="text-muted mb-0 small">No documents on this revision.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var doc in rev.Documents)
+                        {
+                            <li class="d-flex justify-content-between align-items-center py-1">
+                                <span class="text-muted small">
+                                    File @doc.FileId.ToString().Substring(0, 8)...
+                                    (uploaded @doc.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                                </span>
+                                <span>
+                                    <a asp-action="DownloadDocument"
+                                       asp-route-id="@Model.SubmittalId"
+                                       asp-route-documentId="@doc.DocumentId"
+                                       class="btn btn-sm btn-outline-primary">Download</a>
+                                    @if (rev.IsCurrent && Model.Actions.CanRemoveDocument)
+                                    {
+                                        <form asp-action="RemoveDocument" asp-route-id="@Model.SubmittalId" method="post" class="d-inline">
+                                            <input type="hidden" name="documentId" value="@doc.DocumentId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                        </form>
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    }
+}
+
+<div class="card mt-4">
+    <div class="card-body">
+        <h2 class="h5">Audit trail</h2>
+        @if (Model.AuditTrail.Count == 0)
+        {
+            <p class="text-muted mb-0">No transitions recorded yet.</p>
+        }
+        else
+        {
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th>When</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.AuditTrail)
+                    {
+                        <tr>
+                            <td class="text-muted small">@a.ChangedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@a.FromStatusLabel</td>
+                            <td>@a.ToStatusLabel</td>
+                            <td>@a.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="mt-3">
+    <a asp-action="Index" class="btn btn-link">Back to list</a>
+</div>

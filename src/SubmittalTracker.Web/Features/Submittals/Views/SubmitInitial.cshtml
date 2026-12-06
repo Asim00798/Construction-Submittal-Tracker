@@ -1,1 +1,39 @@
-﻿
+﻿@model SubmittalSubmitInitialViewModel
+@{
+    ViewData["Title"] = "Submit initial revision";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>Submit revision 1</h1>
+
+<div class="card mt-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Submittal</dt>
+            <dd class="col-sm-9"><code>@Model.Number</code> - @Model.Title</dd>
+
+            <dt class="col-sm-3">Documents</dt>
+            <dd class="col-sm-9">@Model.DocumentCount</dd>
+
+            <dt class="col-sm-3">Review period</dt>
+            <dd class="col-sm-9">@Model.ProjectDefaultReviewPeriodDays calendar days (project default)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="alert alert-info mt-3">
+    <p class="mb-0">Submitting will:</p>
+    <ul class="mb-0 mt-2">
+        <li>Lock the documents on this revision (no further edits allowed).</li>
+        <li>Compute the Return-By date as today + @Model.ProjectDefaultReviewPeriodDays days.</li>
+        <li>Move the submittal to <strong>Submitted</strong> status pending reviewer assignment.</li>
+    </ul>
+</div>
+
+<form asp-action="SubmitInitial" asp-route-id="@Model.SubmittalId" method="post">
+    <button type="submit" class="btn btn-success">Confirm submission</button>
+    <a asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
+</form>
