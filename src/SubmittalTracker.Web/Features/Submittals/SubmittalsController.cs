@@ -45,9 +45,9 @@ public sealed class SubmittalsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index(
-        string? searchTerm, Guid? projectId, Guid? specSectionId, Guid? companyId,
-        SubmittalStatus? statusFilter, bool? overdue,
-        int page = 1, CancellationToken ct = default)
+    string? searchTerm, Guid? projectId, Guid? specSectionId, Guid? companyId,
+    SubmittalStatus? statusFilter, bool? overdue, Guid? reviewerUserId, bool? nonTerminal,
+    int page = 1, CancellationToken ct = default)
     {
         var filter = new SubmittalListFilter
         {
@@ -55,10 +55,19 @@ public sealed class SubmittalsController : Controller
             ProjectId = projectId,
             SpecSectionId = specSectionId,
             ResponsibleCompanyId = companyId,
-            Status = statusFilter
+            Status = statusFilter,
+            Overdue = overdue,
+            ReviewerUserId = reviewerUserId,
+            NonTerminalOnly = nonTerminal,
+            // Non-admin sees only submittals in their projects — consistent with the
+            // dashboard counts and the Details page's 404 for non-members.
+            MemberUserId = _currentUser.Role == UserRole.SystemAdministrator
+                ? null
+                : _currentUser.UserId!.Value
         };
 
         var result = await _read.ListAsync(filter, page, pageSize: 20, ct);
+
         var projectNames = await LoadProjectNamesAsync(result.Items, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -78,9 +87,6 @@ public sealed class SubmittalsController : Controller
                 returnBy,
                 isOverdue));
         }
-
-        if (overdue == true)
-            items = items.Where(i => i.IsOverdue).ToList();
 
         return View(new SubmittalListViewModel
         {

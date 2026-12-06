@@ -1,0 +1,19 @@
+﻿@model SubmittalTracker.Web.Features.Dashboard.ViewModels.CountCardViewModel
+
+<a asp-controller="@Model.Controller"
+   asp-action="@Model.Action"
+   asp-route-statusFilter="@Model.StatusFilter"
+   asp-route-overdue="@Model.Overdue"
+   asp-route-reviewerUserId="@Model.ReviewerUserId"
+   asp-route-nonTerminal="@Model.NonTerminalOnly"
+   class="card border-0 shadow-sm text-decoration-none text-dark h-100">
+    <div class="card-body py-3">
+        <div class="text-muted small text-uppercase"
+             style="letter-spacing: 0.05em; font-size: 0.7rem;">
+            @Model.Label
+        </div>
+        <div class="mt-1" style="font-size: 2rem; font-weight: 600; line-height: 1;">
+            @Model.Count
+        </div>
+    </div>
+</a>
