@@ -25,7 +25,7 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
     public SubmittalQueryService(SubmittalTrackerDbContext context) => _context = context;
 
     public async Task<PagedResult<SubmittalListItemDto>> ListAsync(
-        SubmittalListFilter filter, int page, int pageSize, CancellationToken ct = default)
+    SubmittalListFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         var query = _context.Submittals.AsNoTracking().AsQueryable();
 
@@ -39,6 +39,40 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
             query = query.Where(s => s.ResponsibleCompanyId == filter.ResponsibleCompanyId.Value);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
             query = query.Where(s => s.Title.Contains(filter.SearchTerm));
+
+        if (filter.MemberUserId.HasValue)
+        {
+            var memberUserId = filter.MemberUserId.Value;
+            query = query.Where(s => _context.Set<Domain.Projects.Entities.ProjectMembership>()
+                .Any(m => m.UserId == memberUserId && m.ProjectId == s.ProjectId));
+        }
+
+        if (filter.ReviewerUserId.HasValue)
+        {
+            var reviewerId = filter.ReviewerUserId.Value;
+            query = query
+                .Where(s => s.CurrentRevisionId != null)
+                .Where(s => s.Revisions.Any(r =>
+                    r.Id == s.CurrentRevisionId!.Value
+                    && r.Review != null
+                    && r.Review.ReviewerUserId == reviewerId));
+        }
+
+        if (filter.NonTerminalOnly == true)
+            query = query.Where(s => !TerminalStatuses.Contains(s.Status));
+
+        if (filter.Overdue == true)
+        {
+            var today = filter.Today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            query = query
+                .Where(s => s.Status == SubmittalStatus.Submitted
+                    || s.Status == SubmittalStatus.UnderReview)
+                .Where(s => s.CurrentRevisionId != null)
+                .Where(s => s.Revisions.Any(r =>
+                    r.Id == s.CurrentRevisionId!.Value
+                    && r.ReturnByDate.HasValue
+                    && r.ReturnByDate.Value < today));
+        }
 
         var total = await query.CountAsync(ct);
 
