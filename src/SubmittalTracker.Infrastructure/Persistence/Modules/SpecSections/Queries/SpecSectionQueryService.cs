@@ -13,20 +13,25 @@ public sealed class SpecSectionQueryService : ISpecSectionQueryService
     public SpecSectionQueryService(SubmittalTrackerDbContext context) => _context = context;
 
     public async Task<PagedResult<SpecSectionListItemDto>> ListAsync(
-        SpecSectionListFilter filter, int page, int pageSize, CancellationToken ct = default)
+    SpecSectionListFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         var query = _context.SpecSections.AsNoTracking().AsQueryable();
 
         if (filter.Status.HasValue)
             query = query.Where(s => s.Status == filter.Status.Value);
+
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
-            query = query.Where(s => s.Title.Contains(filter.SearchTerm)
-                || s.Code.Code.Contains(filter.SearchTerm));
+        {
+            var term = filter.SearchTerm;
+            query = query.Where(s =>
+                s.Title.Contains(term)
+                || EF.Property<string>(s, "Code").Contains(term));
+        }
 
         var total = await query.CountAsync(ct);
 
         var items = await query
-            .OrderBy(s => s.Code.Code)
+            .OrderBy(s => EF.Property<string>(s, "Code"))
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(s => new SpecSectionListItemDto
@@ -62,7 +67,7 @@ public sealed class SpecSectionQueryService : ISpecSectionQueryService
         return await _context.SpecSections
             .AsNoTracking()
             .Where(s => s.Status == SpecSectionStatus.Active)
-            .OrderBy(s => s.Code.Code)
+            .OrderBy(s => s.Code)                              
             .Select(s => new SpecSectionListItemDto
             {
                 SpecSectionId = s.Id,
