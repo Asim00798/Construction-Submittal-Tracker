@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Companies.Contracts;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
@@ -17,6 +18,7 @@ namespace SubmittalTracker.Web.Features.Submittals;
 /// termination. Role enforcement lives in Application services; these actions only
 /// gate on submittal state to avoid dispatching clearly-invalid operations.
 /// </summary>
+[Authorize(Policy = "Submitter")]
 public sealed class SubmittalSubmitterController : Controller
 {
     private readonly ISubmittalsService _write;

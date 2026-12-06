@@ -8,6 +8,13 @@ namespace SubmittalTracker.Application.Users.Contracts;
 /// </summary>
 public interface ICurrentUserService
 {
+    /// <summary>
+    /// Claim type written by CookieAuthenticationService at sign-in and read by
+    /// every layer that needs to know the caller's business role. Single source
+    /// of truth for the claim name.
+    /// </summary>
+    const string BusinessRoleClaimType = "BusinessRole";
+
     Guid? UserId { get; }
     UserRole? Role { get; }
     string? Email { get; }

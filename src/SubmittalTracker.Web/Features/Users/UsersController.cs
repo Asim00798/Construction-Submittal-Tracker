@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Users.Contracts;
@@ -9,6 +10,7 @@ using SubmittalTracker.Web.Shared.ViewModels;
 
 namespace SubmittalTracker.Web.Features.Users;
 
+[Authorize(Policy = "Admin")]
 public sealed class UsersController : Controller
 {
     private readonly IUsersService _write;

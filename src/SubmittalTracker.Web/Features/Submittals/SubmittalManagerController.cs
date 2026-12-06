@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Submittals.Contracts;
 using SubmittalTracker.Application.Users.Contracts;
@@ -11,6 +12,7 @@ using SubmittalTracker.Web.Shared.ViewModels;
 namespace SubmittalTracker.Web.Features.Submittals;
 
 /// <summary>ProjectManager-scoped: reviewer assignment and Return-By deadline management.</summary>
+[Authorize(Policy = "PM")]
 public sealed class SubmittalManagerController : Controller
 {
     private readonly ISubmittalsService _write;

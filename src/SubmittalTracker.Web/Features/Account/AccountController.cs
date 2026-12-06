@@ -60,6 +60,14 @@ public sealed class AccountController : Controller
 
     [HttpGet]
     public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
+    
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult AccessDenied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]

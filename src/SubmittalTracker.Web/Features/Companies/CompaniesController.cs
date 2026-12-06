@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Companies.Contracts;
 using SubmittalTracker.Application.Companies.Dtos;
@@ -7,6 +8,7 @@ using SubmittalTracker.Web.Shared.ViewModels;
 
 namespace SubmittalTracker.Web.Features.Companies;
 
+[Authorize(Policy = "Admin")]
 public sealed class CompaniesController : Controller
 {
     private readonly ICompaniesService _write;

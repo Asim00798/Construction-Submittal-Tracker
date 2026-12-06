@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Application.SpecSections.Dtos;
@@ -7,6 +8,7 @@ using SubmittalTracker.Web.Shared.ViewModels;
 
 namespace SubmittalTracker.Web.Features.SpecSections;
 
+[Authorize(Policy = "Admin")]
 public sealed class SpecSectionsController : Controller
 {
     private readonly ISpecSectionsService _write;

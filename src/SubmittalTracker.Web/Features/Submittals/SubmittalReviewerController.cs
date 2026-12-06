@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Shared.Contracts;
 using SubmittalTracker.Application.Submittals.Contracts;
@@ -10,6 +11,7 @@ using SubmittalTracker.Web.Shared.ViewModels;
 namespace SubmittalTracker.Web.Features.Submittals;
 
 /// <summary>Reviewer-scoped: recording a decision on the assigned revision.</summary>
+[Authorize(Policy = "Reviewer")]
 public sealed class SubmittalReviewerController : Controller
 {
     private readonly ISubmittalsService _write;

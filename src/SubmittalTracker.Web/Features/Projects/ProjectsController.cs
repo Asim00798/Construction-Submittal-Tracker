@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
@@ -86,6 +87,7 @@ public sealed class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "PM")]
     public async Task<IActionResult> Create(ProjectCreateViewModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(model);

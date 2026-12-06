@@ -1,7 +1,5 @@
 using Serilog;
 using SubmittalTracker.Application.DependencyInjection;
-using SubmittalTracker.Application.Users.Contracts;
-using SubmittalTracker.Application.Users.Services;
 using SubmittalTracker.Infrastructure.DependencyInjection;
 using SubmittalTracker.Infrastructure.Logging;
 using SubmittalTracker.Infrastructure.Security.Identity.Services;
@@ -14,7 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddInfrastructureLogging();
 
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddApplicationServices(typeof(IUsersService).Assembly);
+builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddWebServices();
 
 var app = builder.Build();
