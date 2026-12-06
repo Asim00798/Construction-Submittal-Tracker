@@ -11,6 +11,8 @@ public sealed record RevisionSummaryDto
     public DateOnly? ReturnByDate { get; init; }
     public DateOnly? PlannedReturnByDate { get; init; }
     public int DocumentCount { get; init; }
+    public IReadOnlyList<(Guid DocumentId, Guid FileId, DateTimeOffset UploadedAt)> Documents { get; init; }
+        = Array.Empty<(Guid DocumentId, Guid FileId, DateTimeOffset UploadedAt)>();
     public Guid? ReviewerUserId { get; init; }
     public ReviewDecision? Decision { get; init; }
     public string? Comments { get; init; }

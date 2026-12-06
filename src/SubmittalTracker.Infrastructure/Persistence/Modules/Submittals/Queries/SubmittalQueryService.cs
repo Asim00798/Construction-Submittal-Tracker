@@ -91,6 +91,16 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
                         ReturnByDate = r.ReturnByDate,
                         PlannedReturnByDate = r.PlannedReturnByDate,
                         DocumentCount = r.Documents.Count,
+                        // Documents exposed as (DocumentId, FileId, UploadedAt) tuples so the
+                        // Details view can render Download links (DocumentId + FileId) and
+                        // Remove forms (DocumentId) without a separate DTO type.
+                        // Filename is not carried — reachable via IFileStorageService at
+                        // download time, not needed for the list.
+                        Documents = r.Documents
+                            .OrderBy(d => d.CreatedAt)
+                            .Select(d => new ValueTuple<Guid, Guid, DateTimeOffset>(
+                                d.Id, d.File.FileId, d.CreatedAt))
+                            .ToList(),
                         // Nullable-safe projections: draft/submitted revisions have no Review yet;
                         // unacknowledged revisions have no Acknowledgement. The `!` operator on
                         // navigation was removed because it does not survive SQL nullability.
