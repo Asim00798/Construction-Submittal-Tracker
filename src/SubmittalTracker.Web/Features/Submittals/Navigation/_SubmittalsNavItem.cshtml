@@ -1,0 +1,10 @@
+﻿@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    // Active across all four submittal controllers: Submittals, SubmittalSubmitter,
+    // SubmittalReviewer, SubmittalManager.
+    var isActive = controller?.StartsWith("Submittal") == true;
+}
+<li class="nav-item">
+    <a class="nav-link @(isActive ? "active" : "")"
+       asp-controller="Submittals" asp-action="Index">Submittals</a>
+</li>

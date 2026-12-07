@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
-using SubmittalTracker.Application.Shared.Contracts;
 using SubmittalTracker.Application.Submittals.Contracts;
 using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Submittals.Enums;

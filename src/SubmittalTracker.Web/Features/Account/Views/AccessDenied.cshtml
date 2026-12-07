@@ -12,9 +12,14 @@
                     You do not have permission to access this page.
                     If you believe this is an error, contact your System Administrator.
                 </p>
-                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary mt-3">
-                    Return to dashboard
-                </a>
+                <div class="d-flex justify-content-center gap-2 mt-3">
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-primary">
+                        Sign in
+                    </a>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">
+                        Return to home
+                    </a>
+                </div>
             </div>
         </div>
     </div>

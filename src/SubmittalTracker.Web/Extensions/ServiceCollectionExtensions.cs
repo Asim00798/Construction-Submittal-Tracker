@@ -1,3 +1,5 @@
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using SubmittalTracker.Application.Users.Contracts;
@@ -12,18 +14,12 @@ public static class ServiceCollectionExtensions
         services
             .AddControllersWithViews(options =>
             {
-                // Global authentication gate. Every request requires an authenticated
-                // user unless the action is [AllowAnonymous].
                 options.Filters.Add(new AuthorizeFilter());
             })
             .AddFeatureViewLocations();
 
         services.AddAuthorization(options =>
         {
-            // Role policies. The BusinessRole claim is written by
-            // CookieAuthenticationService.SignInAsync from the domain enum name;
-            // RequireClaim compares against the same enum name via ToString(),
-            // so a rename of any enum member fails to compile at both call sites.
             options.AddPolicy("Admin", p => p.RequireClaim(
                 ICurrentUserService.BusinessRoleClaimType,
                 UserRole.SystemAdministrator.ToString()));
@@ -39,6 +35,20 @@ public static class ServiceCollectionExtensions
             options.AddPolicy("Reviewer", p => p.RequireClaim(
                 ICurrentUserService.BusinessRoleClaimType,
                 UserRole.TechnicalReviewer.ToString()));
+        });
+
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Events.OnRedirectToLogin = ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
+            options.Events.OnRedirectToAccessDenied = ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
         });
 
         services.AddHttpContextAccessor();

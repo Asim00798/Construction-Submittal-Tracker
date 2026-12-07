@@ -1,0 +1,7 @@
+﻿@{
+    var isActive = ViewContext.RouteData.Values["controller"]?.ToString() == "Projects";
+}
+<li class="nav-item">
+    <a class="nav-link @(isActive ? "active" : "")"
+       asp-controller="Projects" asp-action="Index">Projects</a>
+</li>

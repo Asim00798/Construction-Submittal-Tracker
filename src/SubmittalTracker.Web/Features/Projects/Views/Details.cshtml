@@ -1,6 +1,8 @@
+@inject ICurrentUserService CurrentUser
 @model ProjectDetailsViewModel
 @{
     ViewData["Title"] = Model.Name;
+    var isPm = CurrentUser.Role == UserRole.ProjectManager;
 }
 
 @section Breadcrumbs {
@@ -12,20 +14,23 @@
         <h1 class="mb-1"><code>@Model.Number</code> &mdash; @Model.Name</h1>
         @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
     </div>
-    <div>
-        <a asp-action="Edit" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Edit</a>
-        <a asp-action="SpecSections" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Spec sections</a>
-        @if (Model.IsActive)
-        {
-            <a asp-action="Archive" asp-route-id="@Model.ProjectId" class="btn btn-outline-warning">Archive</a>
-        }
-        else
-        {
-            <form asp-action="Reactivate" asp-route-id="@Model.ProjectId" method="post" class="d-inline">
-                <button type="submit" class="btn btn-outline-success">Reactivate</button>
-            </form>
-        }
-    </div>
+    @if (isPm)
+    {
+        <div>
+            <a asp-action="Edit" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Edit</a>
+            <a asp-action="SpecSections" asp-route-id="@Model.ProjectId" class="btn btn-outline-secondary">Spec sections</a>
+            @if (Model.IsActive)
+            {
+                <a asp-action="Archive" asp-route-id="@Model.ProjectId" class="btn btn-outline-warning">Archive</a>
+            }
+            else
+            {
+                <form asp-action="Reactivate" asp-route-id="@Model.ProjectId" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-success">Reactivate</button>
+                </form>
+            }
+        </div>
+    }
 </div>
 
 <div class="row g-3">
@@ -55,7 +60,10 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h2 class="h5 mb-0">Members</h2>
-                    <a asp-action="AddMember" asp-route-id="@Model.ProjectId" class="btn btn-sm btn-outline-primary">Add member</a>
+                    @if (isPm)
+                    {
+                        <a asp-action="AddMember" asp-route-id="@Model.ProjectId" class="btn btn-sm btn-outline-primary">Add member</a>
+                    }
                 </div>
 
                 @if (Model.Members.Count == 0)
@@ -70,7 +78,10 @@
                                 <th>Name</th>
                                 <th>Email</th>
                                 <th>Role</th>
-                                <th class="text-end" style="width: 6rem;"></th>
+                                @if (isPm)
+                                {
+                                    <th class="text-end" style="width: 6rem;"></th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -80,12 +91,15 @@
                                     <td>@member.DisplayName</td>
                                     <td class="text-muted small">@member.Email</td>
                                     <td>@member.RoleLabel</td>
-                                    <td class="text-end">
-                                        <form asp-action="RemoveMember" asp-route-id="@Model.ProjectId" method="post" class="d-inline">
-                                            <input type="hidden" name="userId" value="@member.UserId" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
-                                        </form>
-                                    </td>
+                                    @if (isPm)
+                                    {
+                                        <td class="text-end">
+                                            <form asp-action="RemoveMember" asp-route-id="@Model.ProjectId" method="post" class="d-inline">
+                                                <input type="hidden" name="userId" value="@member.UserId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                            </form>
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -100,7 +114,10 @@
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h5 mb-0">Spec sections</h2>
-            <a asp-action="SpecSections" asp-route-id="@Model.ProjectId" class="btn btn-sm btn-outline-secondary">Manage selection</a>
+            @if (isPm)
+            {
+                <a asp-action="SpecSections" asp-route-id="@Model.ProjectId" class="btn btn-sm btn-outline-secondary">Manage selection</a>
+            }
         </div>
 
         @if (Model.SpecSections.Count == 0)

@@ -9,6 +9,25 @@ public sealed class HomeController : Controller
 {
     [AllowAnonymous]
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Status(int code)
+    {
+        // Re-execution target for UseStatusCodePagesWithReExecute. Dispatches on
+        // the code passed in the query string. Both views have their own
+        // [AllowAnonymous] controllers rendering them for direct navigation; this
+        // action exists only to route re-execution to the right view.
+        Response.StatusCode = code;
+
+        return code switch
+        {
+            StatusCodes.Status403Forbidden
+                => View("~/Features/Account/Views/AccessDenied.cshtml"),
+            _ => View("~/Features/Home/Views/NotFound.cshtml")
+        };
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
     public IActionResult Index()
     {
         if (User.Identity?.IsAuthenticated == true)

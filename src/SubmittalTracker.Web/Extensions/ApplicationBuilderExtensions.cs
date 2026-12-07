@@ -25,7 +25,7 @@ public static class ApplicationBuilderExtensions
         app.UseStaticFiles();
         app.UseRouting();
 
-        app.UseStatusCodePagesWithReExecute("/Home/NotFound");
+        app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 
         app.UseAuthentication();
         app.UseMiddleware<UserContextEnrichmentMiddleware>();

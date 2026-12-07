@@ -110,8 +110,14 @@ public sealed class SubmittalsController : Controller
         var dto = await _read.GetByIdAsync(id, ct);
         if (dto is null) return NotFound();
 
-        if (!await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
+        // Admin gets read-only submittal access across all projects. Membership is
+        // bypassed for Admin only on this read path; DownloadDocument, write paths,
+        // and every other role-specific operation still require membership / role.
+        if (_currentUser.Role != UserRole.SystemAdministrator
+            && !await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
+        {
             return NotFound();
+        }
 
         var project = await _projectRead.GetByIdAsync(dto.ProjectId, ct);
         var specSection = await _specSectionRead.GetByIdAsync(dto.SpecSectionId, ct);
