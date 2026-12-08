@@ -46,10 +46,12 @@ public sealed class SubmittalsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index(
-    string? searchTerm, Guid? projectId, Guid? specSectionId, Guid? companyId,
-    SubmittalStatus? statusFilter, bool? overdue, Guid? reviewerUserId, bool? nonTerminal,
-    int page = 1, CancellationToken ct = default)
+        string? searchTerm, Guid? projectId, Guid? specSectionId, Guid? companyId,
+        SubmittalStatus? statusFilter, bool? overdue, Guid? reviewerUserId, bool? nonTerminal,
+        int page = 1, CancellationToken ct = default)
     {
+        var isAdmin = _currentUser.Role == UserRole.SystemAdministrator;
+
         var filter = new SubmittalListFilter
         {
             SearchTerm = searchTerm,
@@ -60,22 +62,33 @@ public sealed class SubmittalsController : Controller
             Overdue = overdue,
             ReviewerUserId = reviewerUserId,
             NonTerminalOnly = nonTerminal,
-            // Non-admin sees only submittals in their projects — consistent with the
-            // dashboard counts and the Details page's 404 for non-members.
-            MemberUserId = _currentUser.Role == UserRole.SystemAdministrator
-                ? null
-                : _currentUser.UserId!.Value
+            MemberUserId = isAdmin ? null : _currentUser.UserId!.Value
         };
 
         var result = await _read.ListAsync(filter, page, pageSize: 20, ct);
 
-        var projectNames = await LoadProjectNamesAsync(result.Items, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Batch-fetch all detail aggregates in parallel to compute Return-By dates.
+        // Note: SubmittalListItemDto does not currently carry ReturnByDate, so a
+        // per-row detail load is required. Parallelizing cuts wall-clock latency to
+        // roughly one round trip; the true fix is to extend the list DTO in Application.
+        var detailResults = await Task.WhenAll(
+            result.Items.Select(s => _read.GetByIdAsync(s.SubmittalId, ct)));
+        var detailMap = result.Items
+            .Select((s, i) => (s.SubmittalId, Detail: detailResults[i]))
+            .ToDictionary(x => x.SubmittalId, x => x.Detail);
 
+        // Reuse the project dropdown options for per-row project names — one query
+        // instead of one per item.
+        var projectOptions = await BuildProjectOptionsAsync(isAdmin, ct);
+        var projectNames = projectOptions
+            .Where(o => o.Value.HasValue)
+            .ToDictionary(o => o.Value!.Value, o => o.Label);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var items = new List<SubmittalListItemViewModel>(result.Items.Count);
         foreach (var s in result.Items)
         {
-            var dto = await _read.GetByIdAsync(s.SubmittalId, ct);
+            var dto = detailMap.GetValueOrDefault(s.SubmittalId);
             var currentRev = dto?.Revisions.FirstOrDefault(r => r.RevisionId == dto.CurrentRevisionId);
             var returnBy = currentRev?.ReturnByDate;
             var isOverdue = returnBy.HasValue
@@ -98,8 +111,13 @@ public sealed class SubmittalsController : Controller
             StatusFilter = statusFilter,
             OverdueOnly = overdue,
             Items = items,
-            Pager = new PagerInfo { Page = result.Page, PageSize = result.PageSize, TotalCount = result.TotalCount },
-            Projects = await BuildProjectOptionsAsync(ct),
+            Pager = new PagerInfo
+            {
+                Page = result.Page,
+                PageSize = result.PageSize,
+                TotalCount = result.TotalCount
+            },
+            Projects = projectOptions,
             Companies = await BuildCompanyOptionsAsync(ct),
             SpecSections = await BuildSpecSectionOptionsAsync(ct)
         });
@@ -112,8 +130,8 @@ public sealed class SubmittalsController : Controller
         if (dto is null) return NotFound();
 
         // Admin gets read-only submittal access across all projects. Membership is
-        // bypassed for Admin only on this read path; DownloadDocument, write paths,
-        // and every other role-specific operation still require membership / role.
+        // bypassed for Admin on this read path only; DownloadDocument below shares
+        // the same bypass. Write paths still gate via Application (CROSS-010).
         if (_currentUser.Role != UserRole.SystemAdministrator
             && !await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
         {
@@ -205,8 +223,13 @@ public sealed class SubmittalsController : Controller
         var dto = await _read.GetByIdAsync(id, ct);
         if (dto is null) return NotFound();
 
-        if (!await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
+        // Admin bypass — matches Details. Without this, Admin can see document
+        // entries on the Details page but cannot download them.
+        if (_currentUser.Role != UserRole.SystemAdministrator
+            && !await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
+        {
             return NotFound();
+        }
 
         var doc = dto.Revisions.SelectMany(r => r.Documents)
             .FirstOrDefault(d => d.DocumentId == documentId);
@@ -217,19 +240,7 @@ public sealed class SubmittalsController : Controller
         return File(stream, meta.ContentType, meta.FileName);
     }
 
-    // ── Shared helpers (kept here since all view models reference them from this controller's views) ───
-
-    private async Task<Dictionary<Guid, string>> LoadProjectNamesAsync(
-        IReadOnlyList<SubmittalListItemDto> items, CancellationToken ct)
-    {
-        var map = new Dictionary<Guid, string>();
-        foreach (var pid in items.Select(i => i.ProjectId).Distinct())
-        {
-            var p = await _projectRead.GetByIdAsync(pid, ct);
-            if (p is not null) map[pid] = p.Name;
-        }
-        return map;
-    }
+    // ── Shared helpers ──────────────────────────────────────────────
 
     private async Task<Dictionary<Guid, string>> LoadUserNamesAsync(HashSet<Guid> userIds, CancellationToken ct)
     {
@@ -242,11 +253,14 @@ public sealed class SubmittalsController : Controller
         return map;
     }
 
-    private async Task<IReadOnlyList<FilterOption>> BuildProjectOptionsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<FilterOption>> BuildProjectOptionsAsync(
+        bool isAdmin, CancellationToken ct)
     {
-        var projects = await _projectRead.ListAsync(
-            new ProjectListFilter { MemberUserId = _currentUser.UserId!.Value },
-            page: 1, pageSize: 500, ct);
+        var filter = isAdmin
+            ? new ProjectListFilter()
+            : new ProjectListFilter { MemberUserId = _currentUser.UserId!.Value };
+
+        var projects = await _projectRead.ListAsync(filter, page: 1, pageSize: 500, ct);
         var options = new List<FilterOption> { new(null, "All projects") };
         options.AddRange(projects.Items.Select(p => new FilterOption(p.ProjectId, p.Name)));
         return options;
@@ -319,9 +333,16 @@ public sealed class SubmittalsController : Controller
 
     internal static string FormatStatus(SubmittalStatus status) => status switch
     {
+        SubmittalStatus.Draft => "Draft",
+        SubmittalStatus.Submitted => "Submitted",
         SubmittalStatus.UnderReview => "Under Review",
+        SubmittalStatus.Approved => "Approved",
         SubmittalStatus.AwaitingAcknowledgement => "Awaiting Acknowledgement",
+        SubmittalStatus.Closed => "Closed",
         SubmittalStatus.RevisionRequired => "Revision Required",
+        SubmittalStatus.Rejected => "Rejected",
+        SubmittalStatus.Withdrawn => "Withdrawn",
+        SubmittalStatus.Abandoned => "Abandoned",
         _ => status.ToString()
     };
 }

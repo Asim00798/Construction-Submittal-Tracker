@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SubmittalTracker.Application.Shared.Dtos;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Application.SpecSections.Dtos;
@@ -10,10 +10,13 @@ namespace SubmittalTracker.Infrastructure.Persistence.Modules.SpecSections.Queri
 public sealed class SpecSectionQueryService : ISpecSectionQueryService
 {
     private readonly SubmittalTrackerDbContext _context;
+
     public SpecSectionQueryService(SubmittalTrackerDbContext context) => _context = context;
 
+    // ── List ────────────────────────────────────────────────────────
+
     public async Task<PagedResult<SpecSectionListItemDto>> ListAsync(
-    SpecSectionListFilter filter, int page, int pageSize, CancellationToken ct = default)
+        SpecSectionListFilter filter, int page, int pageSize, CancellationToken ct = default)
     {
         var query = _context.SpecSections.AsNoTracking().AsQueryable();
 
@@ -46,7 +49,10 @@ public sealed class SpecSectionQueryService : ISpecSectionQueryService
         return new PagedResult<SpecSectionListItemDto>(items, page, pageSize, total);
     }
 
-    public async Task<SpecSectionDetailsDto?> GetByIdAsync(Guid specSectionId, CancellationToken ct = default)
+    // ── Details ─────────────────────────────────────────────────────
+
+    public async Task<SpecSectionDetailsDto?> GetByIdAsync(
+        Guid specSectionId, CancellationToken ct = default)
     {
         return await _context.SpecSections
             .AsNoTracking()
@@ -62,12 +68,18 @@ public sealed class SpecSectionQueryService : ISpecSectionQueryService
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<IReadOnlyList<SpecSectionListItemDto>> GetActiveAsync(CancellationToken ct = default)
+    // ── Active ──────────────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<SpecSectionListItemDto>> GetActiveAsync(
+        CancellationToken ct = default)
     {
+        // Order by the underlying column via EF.Property — ordering by the value
+        // object directly (`OrderBy(s => s.Code)`) is not translatable by EF Core
+        // when combined with projection to a DTO in some EF versions.
         return await _context.SpecSections
             .AsNoTracking()
             .Where(s => s.Status == SpecSectionStatus.Active)
-            .OrderBy(s => s.Code)                              
+            .OrderBy(s => EF.Property<string>(s, "Code"))
             .Select(s => new SpecSectionListItemDto
             {
                 SpecSectionId = s.Id,
@@ -78,20 +90,38 @@ public sealed class SpecSectionQueryService : ISpecSectionQueryService
             .ToListAsync(ct);
     }
 
+    // ── For project ─────────────────────────────────────────────────
+
     public async Task<IReadOnlyList<SpecSectionListItemDto>> GetForProjectAsync(
         Guid projectId, CancellationToken ct = default)
     {
-        return await _context.Set<Domain.Projects.Entities.ProjectSpecSection>()
+        // Two-step fetch to avoid a Join + OrderBy on a projected DTO — EF Core
+        // cannot translate `OrderBy` on a value-object property (`SpecSectionCode.Code`)
+        // after a Join reshapes the query with a TransparentIdentifier.
+        //
+        // Step 1: the selected spec-section IDs for this project (one column, one table).
+        var specSectionIds = await _context.Set<Domain.Projects.Entities.ProjectSpecSection>()
             .AsNoTracking()
             .Where(ps => ps.ProjectId == projectId)
-            .Join(_context.SpecSections, ps => ps.SpecSectionId, s => s.Id, (ps, s) => new SpecSectionListItemDto
+            .Select(ps => ps.SpecSectionId)
+            .ToListAsync(ct);
+
+        if (specSectionIds.Count == 0)
+            return Array.Empty<SpecSectionListItemDto>();
+
+        // Step 2: the spec sections themselves, ordered by the underlying Code
+        // column via EF.Property — same pattern as ListAsync and GetActiveAsync.
+        return await _context.SpecSections
+            .AsNoTracking()
+            .Where(s => specSectionIds.Contains(s.Id))
+            .OrderBy(s => EF.Property<string>(s, "Code"))
+            .Select(s => new SpecSectionListItemDto
             {
                 SpecSectionId = s.Id,
                 Code = s.Code.Code,
                 Title = s.Title,
                 Status = s.Status
             })
-            .OrderBy(s => s.Code)
             .ToListAsync(ct);
     }
 }

@@ -7,15 +7,16 @@ namespace SubmittalTracker.Web.Features.Home.Controllers;
 
 public sealed class HomeController : Controller
 {
+    /// <summary>
+    /// Re-execution target for <c>UseStatusCodePagesWithReExecute</c>. Dispatches on
+    /// the code passed in the query string. 403 renders the AccessDenied view;
+    /// everything else renders NotFound.
+    /// </summary>
     [AllowAnonymous]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Status(int code)
     {
-        // Re-execution target for UseStatusCodePagesWithReExecute. Dispatches on
-        // the code passed in the query string. Both views have their own
-        // [AllowAnonymous] controllers rendering them for direct navigation; this
-        // action exists only to route re-execution to the right view.
         Response.StatusCode = code;
 
         return code switch
@@ -55,11 +56,6 @@ public sealed class HomeController : Controller
             ShowDetail = showDetail
         });
     }
-
-    [AllowAnonymous]
-    [HttpGet]
-    [ActionName("NotFound")]
-    public IActionResult PageNotFound() => View();
 
     private static string ReasonPhrases(int statusCode) => statusCode switch
     {

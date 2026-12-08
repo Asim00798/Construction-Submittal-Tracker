@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
@@ -40,19 +40,34 @@ public sealed class ProjectsController : Controller
         _currentUser = currentUser;
     }
 
+    // ── Helpers ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// True when the caller is a System Administrator (bypasses project membership
+    /// checks per ADR-0005). Non-admin: check project membership.
+    /// </summary>
+    private async Task<bool> CanReadProjectAsync(Guid projectId, CancellationToken ct)
+    {
+        if (_currentUser.Role == UserRole.SystemAdministrator) return true;
+        return await _read.IsMemberAsync(projectId, _currentUser.UserId!.Value, ct);
+    }
+
+    // ── List / details ──────────────────────────────────────────────
+
     [HttpGet]
     public async Task<IActionResult> Index(
         string? searchTerm, ProjectStatus? statusFilter,
         int page = 1, CancellationToken ct = default)
     {
-        // Data scoping: only projects the caller is a member of. Non-members see nothing.
-        // This is not authorization enforcement � mutations still gate via Application
-        // (CROSS-010). It scopes the list to what the user is legitimately part of.
+        // Data scoping: non-admin sees only projects they are members of. Admin sees
+        // all (read-only for CRUD per ADR-0005; writes still gated by Application).
         var filter = new ProjectListFilter
         {
             SearchTerm = searchTerm,
             Status = statusFilter,
-            MemberUserId = _currentUser.UserId!.Value
+            MemberUserId = _currentUser.Role == UserRole.SystemAdministrator
+                ? null
+                : _currentUser.UserId!.Value
         };
 
         var result = await _read.ListAsync(filter, page, pageSize: 20, ct);
@@ -74,9 +89,7 @@ public sealed class ProjectsController : Controller
     [HttpGet]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
     {
-        // Data scoping for reads: non-members get 404, not 403, to avoid leaking
-        // project existence. Mutations still gate via Application (CROSS-010).
-        if (!await _read.IsMemberAsync(id, _currentUser.UserId!.Value, ct))
+        if (!await CanReadProjectAsync(id, ct))
             return NotFound();
 
         var dto = await _read.GetByIdAsync(id, ct);
@@ -87,6 +100,8 @@ public sealed class ProjectsController : Controller
 
         return View(ProjectDetailsViewModel.From(dto, members, specSections));
     }
+
+    // ── Create ──────────────────────────────────────────────────────
 
     [HttpGet]
     public IActionResult Create() => View(new ProjectCreateViewModel());
@@ -109,6 +124,8 @@ public sealed class ProjectsController : Controller
         return RedirectToAction(nameof(Details), new { id = result.ProjectId });
     }
 
+    // ── Edit ────────────────────────────────────────────────────────
+
     [HttpGet]
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
         => await RenderEditAsync(id, null, ct);
@@ -125,6 +142,25 @@ public sealed class ProjectsController : Controller
         TempData["Success"] = "Review period updated.";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private async Task<IActionResult> RenderEditAsync(Guid id, int? attemptedDays, CancellationToken ct)
+    {
+        if (!await CanReadProjectAsync(id, ct))
+            return NotFound();
+
+        var dto = await _read.GetByIdAsync(id, ct);
+        if (dto is null) return NotFound();
+
+        return View("Edit", new ProjectEditViewModel
+        {
+            ProjectId = dto.ProjectId,
+            Number = dto.Number,
+            Name = dto.Name,
+            DefaultReviewPeriodDays = attemptedDays ?? dto.DefaultReviewPeriodDays
+        });
+    }
+
+    // ── Members ─────────────────────────────────────────────────────
 
     [HttpGet]
     public async Task<IActionResult> AddMember(Guid id, CancellationToken ct)
@@ -154,10 +190,50 @@ public sealed class ProjectsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    private async Task<IActionResult> RenderAddMemberAsync(Guid id, CancellationToken ct)
+    {
+        if (!await CanReadProjectAsync(id, ct))
+            return NotFound();
+
+        var project = await _read.GetByIdAsync(id, ct);
+        if (project is null) return NotFound();
+
+        var usersResult = await _userRead.ListAsync(
+            new UserListFilter { Status = UserStatus.Active }, page: 1, pageSize: 500, ct);
+
+        var memberIds = project.MemberIds.ToHashSet();
+        var available = usersResult.Items
+            .Where(u => !memberIds.Contains(u.UserId))
+            .OrderBy(u => u.DisplayName)
+            .Select(u => new AvailableUserViewModel
+            {
+                UserId = u.UserId,
+                DisplayName = u.DisplayName,
+                Email = u.Email,
+                RoleLabel = RoleLabelFormatter.Format(u.Role)
+            })
+            .ToList();
+
+        return View("AddMember", new ProjectAddMemberViewModel
+        {
+            ProjectId = id,
+            ProjectName = project.Name,
+            AvailableUsers = available,
+            Breadcrumbs = new[]
+            {
+                BreadcrumbItem.Link("Projects", "/Projects"),
+                BreadcrumbItem.Link(project.Name, $"/Projects/Details/{id}"),
+                BreadcrumbItem.Current("Add member")
+            }
+        });
+    }
+
+    // ── Spec sections ───────────────────────────────────────────────
+
     [HttpGet]
     public async Task<IActionResult> SpecSections(Guid id, CancellationToken ct)
     {
-        if (!await _read.IsMemberAsync(id, _currentUser.UserId!.Value, ct))
+        if (!await CanReadProjectAsync(id, ct))
             return NotFound();
 
         var project = await _read.GetByIdAsync(id, ct);
@@ -201,11 +277,13 @@ public sealed class ProjectsController : Controller
         return RedirectToAction(nameof(SpecSections), new { id });
     }
 
+    // ── Archive / reactivate ────────────────────────────────────────
+
     [HttpGet]
     [ActionName("Archive")]
     public async Task<IActionResult> GetArchive(Guid id, CancellationToken ct)
     {
-        if (!await _read.IsMemberAsync(id, _currentUser.UserId!.Value, ct))
+        if (!await CanReadProjectAsync(id, ct))
             return NotFound();
 
         var dto = await _read.GetByIdAsync(id, ct);
@@ -242,61 +320,5 @@ public sealed class ProjectsController : Controller
         await _write.ReactivateAsync(id, ct);
         TempData["Success"] = "Project reactivated.";
         return RedirectToAction(nameof(Details), new { id });
-    }
-
-    private async Task<IActionResult> RenderEditAsync(Guid id, int? attemptedDays, CancellationToken ct)
-    {
-        if (!await _read.IsMemberAsync(id, _currentUser.UserId!.Value, ct))
-            return NotFound();
-
-        var dto = await _read.GetByIdAsync(id, ct);
-        if (dto is null) return NotFound();
-
-        return View("Edit", new ProjectEditViewModel
-        {
-            ProjectId = dto.ProjectId,
-            Number = dto.Number,
-            Name = dto.Name,
-            DefaultReviewPeriodDays = attemptedDays ?? dto.DefaultReviewPeriodDays
-        });
-    }
-
-    private async Task<IActionResult> RenderAddMemberAsync(Guid id, CancellationToken ct)
-    {
-        if (!await _read.IsMemberAsync(id, _currentUser.UserId!.Value, ct))
-            return NotFound();
-
-        var project = await _read.GetByIdAsync(id, ct);
-        if (project is null) return NotFound();
-
-        // Only active users who are not already members.
-        var usersResult = await _userRead.ListAsync(
-            new UserListFilter { Status = UserStatus.Active }, page: 1, pageSize: 500, ct);
-
-        var memberIds = project.MemberIds.ToHashSet();
-        var available = usersResult.Items
-            .Where(u => !memberIds.Contains(u.UserId))
-            .OrderBy(u => u.DisplayName)
-            .Select(u => new AvailableUserViewModel
-            {
-                UserId = u.UserId,
-                DisplayName = u.DisplayName,
-                Email = u.Email,
-                RoleLabel = RoleLabelFormatter.Format(u.Role)
-            })
-            .ToList();
-
-        return View("AddMember", new ProjectAddMemberViewModel
-        {
-            ProjectId = id,
-            ProjectName = project.Name,
-            AvailableUsers = available,
-            Breadcrumbs = new[]
-            {
-                BreadcrumbItem.Link("Projects", "/Projects"),
-                BreadcrumbItem.Link(project.Name, $"/Projects/Details/{id}"),
-                BreadcrumbItem.Current("Add member")
-            }
-        });
     }
 }

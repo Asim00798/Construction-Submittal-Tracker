@@ -1,12 +1,18 @@
 ﻿@using SubmittalTracker.Web.Features.Submittals.ViewModels.List
+@using SubmittalTracker.Web.Features.Submittals.Controllers
+@inject ICurrentUserService CurrentUser
 @model SubmittalListViewModel
 @{
     ViewData["Title"] = "Submittals";
+    var isSubmitter = CurrentUser.Role == UserRole.Submitter;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Submittals</h1>
-    <a asp-action="Create" class="btn btn-primary">Create Submittal</a>
+    @if (isSubmitter)
+    {
+        <a asp-controller="SubmittalSubmitter" asp-action="Create" class="btn btn-primary">Create Submittal</a>
+    }
 </div>
 
 <form method="get" asp-action="Index" class="row g-2 mb-3">
@@ -26,7 +32,9 @@
             <option value="">All statuses</option>
             @foreach (SubmittalStatus s in Enum.GetValues<SubmittalStatus>())
             {
-                <option value="@s" selected="@(Model.StatusFilter == s ? "selected" : null)">@s</option>
+                <option value="@s" selected="@(Model.StatusFilter == s ? "selected" : null)">
+                    @SubmittalsController.FormatStatus(s)
+                </option>
             }
         </select>
     </div>
@@ -76,7 +84,7 @@ else
                     </td>
                     <td class="text-muted small">@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
                     <td class="text-end">
-                        <a asp-action="Details" asp-route-id="@item.SubmittalId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-controller="Submittals" asp-action="Details" asp-route-id="@item.SubmittalId" class="btn btn-sm btn-outline-primary">Details</a>
                     </td>
                 </tr>
             }
