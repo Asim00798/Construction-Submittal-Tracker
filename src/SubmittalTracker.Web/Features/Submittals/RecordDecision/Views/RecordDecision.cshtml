@@ -1,0 +1,48 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.RecordDecision.ViewModels
+
+@model SubmittalRecordDecisionViewModel
+@{
+    ViewData["Title"] = $"Record decision — {Model.Number}";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>Record decision</h1>
+<p class="text-muted"><code>@Model.Number</code> - @Model.Title (Revision @Model.RevisionNumber)</p>
+
+<form asp-action="RecordDecision" asp-route-id="@Model.SubmittalId" method="post" class="mt-3" style="max-width: 50rem;">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+    <div class="mb-3">
+        <label asp-for="Decision" class="form-label"></label>
+        <select asp-for="Decision" class="form-select">
+            <option value="Approved">Approved</option>
+            <option value="ApprovedAsNoted">Approved as Noted</option>
+            <option value="ReviseAndResubmit">Revise and Resubmit</option>
+            <option value="Rejected">Rejected</option>
+        </select>
+        <span asp-validation-for="Decision" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Comments" class="form-label"></label>
+        <textarea asp-for="Comments" class="form-control" rows="5"></textarea>
+        <span asp-validation-for="Comments" class="text-danger"></span>
+        <div class="form-text">
+            Required for <strong>Revise and Resubmit</strong> and <strong>Rejected</strong>.
+            Optional for <strong>Approved</strong> and <strong>Approved as Noted</strong>
+            (but recommended for the latter — the submitter will acknowledge your notes).
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Record decision</button>
+    <a asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

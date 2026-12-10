@@ -1,0 +1,56 @@
+@using SubmittalTracker.Web.Features.Companies
+@using SubmittalTracker.Web.Features.Companies.Edit
+@using SubmittalTracker.Web.Features.Companies.Edit.ViewModels
+@model CompanyEditViewModel
+@{
+    ViewData["Title"] = $"Edit {Model.Name}";
+}
+
+<h1>Edit @Model.Name</h1>
+<p class="text-muted">Company name and type cannot be changed after creation.</p>
+
+<form asp-action="Edit" method="post" class="mt-3">
+    <input type="hidden" asp-for="CompanyId" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+    <div class="mb-3">
+        <label class="form-label">Company name</label>
+        <input class="form-control" value="@Model.Name" readonly />
+    </div>
+
+    <h2 class="h5 mt-4">Contact</h2>
+
+    <div class="mb-3">
+        <label asp-for="ContactName" class="form-label"></label>
+        <input asp-for="ContactName" class="form-control" autofocus />
+        <span asp-validation-for="ContactName" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ContactPhone" class="form-label"></label>
+        <input asp-for="ContactPhone" class="form-control" />
+        <span asp-validation-for="ContactPhone" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ContactEmail" class="form-label"></label>
+        <input asp-for="ContactEmail" class="form-control" type="email" />
+        <span asp-validation-for="ContactEmail" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label"></label>
+        <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="Notes" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a asp-action="Details" asp-route-id="@Model.CompanyId" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

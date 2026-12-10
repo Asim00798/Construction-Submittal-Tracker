@@ -1,0 +1,44 @@
+@using SubmittalTracker.Web.Features.Projects.Create
+@using SubmittalTracker.Web.Features.Projects.Create.ViewModels
+
+@model ProjectCreateViewModel
+@{
+    ViewData["Title"] = "Create Project";
+}
+
+<h1>Create Project</h1>
+
+<form asp-action="Create" method="post" class="mt-3" style="max-width: 40rem;">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+    <div class="mb-3">
+        <label asp-for="Number" class="form-label"></label>
+        <input asp-for="Number" class="form-control" autofocus />
+        <span asp-validation-for="Number" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="DefaultReviewPeriodDays" class="form-label"></label>
+        <input asp-for="DefaultReviewPeriodDays" type="number" min="1" max="365" class="form-control" />
+        <span asp-validation-for="DefaultReviewPeriodDays" class="text-danger"></span>
+        <div class="form-text">
+            Calendar days a reviewer has to decide on each submitted revision.
+            Can be overridden per submittal.
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Create</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

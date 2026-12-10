@@ -6,7 +6,7 @@ namespace SubmittalTracker.Web.Extensions;
 /// Maps role-based controller names to their shared feature folder.
 /// <para>
 /// The Submittals feature is split into four role-scoped controllers
-/// (<see cref="Features.Submittals.Controllers.SubmittalsController"/>,
+/// (<see cref="Features.Submittals.List.SubmittalsListController"/>,
 /// SubmittalManager, SubmittalReviewer, SubmittalSubmitter), but all views live
 /// under <c>Features/Submittals/Views/</c>. The default view location uses the
 /// controller name for {1}, which would resolve role-based controllers to

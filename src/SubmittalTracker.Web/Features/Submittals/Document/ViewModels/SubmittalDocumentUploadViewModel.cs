@@ -1,0 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SubmittalTracker.Web.Features.Submittals.Document.ViewModels;
+
+public sealed class SubmittalDocumentUploadViewModel
+{
+    [Required]
+    [Display(Name = "File")]
+    public IFormFile File { get; set; } = null!;
+
+    [StringLength(500)]
+    [Display(Name = "Description (optional)")]
+    public string? Description { get; set; }
+}

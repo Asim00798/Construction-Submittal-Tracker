@@ -1,0 +1,61 @@
+﻿@using SubmittalTracker.Web.Features.Users.Details
+@using SubmittalTracker.Web.Features.Users.Details.ViewModels
+
+@model UserDetailsViewModel
+@{
+    ViewData["Title"] = Model.DisplayName;
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="mb-1">@Model.DisplayName</h1>
+        @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
+    </div>
+    <div>
+        @if (Model.IsActive)
+        {
+            <a asp-action="ResetPassword" asp-route-id="@Model.UserId" class="btn btn-outline-secondary">Reset password</a>
+            <a asp-action="Deactivate" asp-route-id="@Model.UserId" class="btn btn-outline-danger">Deactivate</a>
+        }
+        else
+        {
+            <form asp-action="Reactivate" asp-route-id="@Model.UserId" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-success">Reactivate</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Email</dt>
+            <dd class="col-sm-9">@Model.Email</dd>
+
+            <dt class="col-sm-3">Role</dt>
+            <dd class="col-sm-9">@Model.RoleLabel</dd>
+
+            <dt class="col-sm-3">Created</dt>
+            <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+
+            @if (Model.DeactivatedAt.HasValue)
+            {
+                <dt class="col-sm-3">Deactivated</dt>
+                <dd class="col-sm-9">@Model.DeactivatedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+<p class="text-muted small mt-3">
+    Role cannot be changed after user creation. To assign a different role, deactivate
+    this user and create a new account.
+</p>
+
+<div class="mt-3">
+    <a asp-action="Index" class="btn btn-link">Back to list</a>
+</div>

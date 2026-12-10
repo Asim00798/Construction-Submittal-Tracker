@@ -1,0 +1,43 @@
+@using SubmittalTracker.Web.Features.Projects.AddMember
+@using SubmittalTracker.Web.Features.Projects.AddMember.ViewModels
+
+@model ProjectAddMemberViewModel
+@{
+    ViewData["Title"] = $"Add member to {Model.ProjectName}";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>Add member to @Model.ProjectName</h1>
+
+@if (Model.AvailableUsers.Count == 0)
+{
+    <div class="alert alert-info mt-3">
+        All active users are already members of this project.
+        <a asp-controller="Users" asp-action="Create">Create a new user</a> to add one.
+    </div>
+}
+else
+{
+    <form asp-action="AddMember" asp-route-id="@Model.ProjectId" method="post" class="mt-3" style="max-width: 40rem;">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+        <div class="mb-3">
+            <label for="userId" class="form-label">User</label>
+            <select name="userId" id="userId" class="form-select">
+                <option value="">— Select a user —</option>
+                @foreach (var user in Model.AvailableUsers)
+                {
+                    <option value="@user.UserId">
+                        @user.DisplayName (@user.RoleLabel) — @user.Email
+                    </option>
+                }
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Add</button>
+        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
+    </form>
+}

@@ -1,0 +1,45 @@
+﻿@using SubmittalTracker.Web.Features.Projects.Archive
+@using SubmittalTracker.Web.Features.Projects.Archive.ViewModels
+
+@model ProjectArchiveViewModel
+@{
+    ViewData["Title"] = Model.IsArchive ? "Archive Project" : "Reactivate Project";
+}
+
+@section Breadcrumbs {
+    @await Html.PartialAsync("_Breadcrumbs", Model.Breadcrumbs)
+}
+
+<h1>@(Model.IsArchive ? "Archive" : "Reactivate") <code>@Model.Number</code> &mdash; @Model.Name</h1>
+
+<div class="alert @(Model.IsArchive ? "alert-warning" : "alert-info") mt-3">
+    @if (Model.IsArchive)
+    {
+        <p class="mb-0">
+            Archiving prevents new submittals from being created in this project.
+            The project will be rejected if it still has any non-terminal submittals
+            (Draft, Submitted, Under Review, Awaiting Acknowledgement, or Revision Required).
+            Terminal submittals (Approved, Closed, Rejected, Withdrawn, Abandoned) do not
+            block archiving.
+        </p>
+    }
+    else
+    {
+        <p class="mb-0">Reactivating allows new submittals to be created in this project again.</p>
+    }
+</div>
+
+@if (Model.IsArchive)
+{
+    <form asp-action="Archive" asp-route-id="@Model.ProjectId" method="post">
+        <button type="submit" class="btn btn-warning">Archive</button>
+        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
+    </form>
+}
+else
+{
+    <form asp-action="Reactivate" asp-route-id="@Model.ProjectId" method="post">
+        <button type="submit" class="btn btn-success">Reactivate</button>
+        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
+    </form>
+}

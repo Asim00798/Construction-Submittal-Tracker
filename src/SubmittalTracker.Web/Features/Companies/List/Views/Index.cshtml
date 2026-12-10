@@ -1,0 +1,71 @@
+@using SubmittalTracker.Web.Features.Companies.List.ViewModels
+
+@model CompanyListViewModel
+@{
+    ViewData["Title"] = "Companies";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Companies</h1>
+    <a asp-action="Create" class="btn btn-primary">Create Company</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Search by name..." />
+    </div>
+    <div class="col-md-3">
+        <select name="statusFilter" class="form-select">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(Model.StatusFilter == SubmittalTracker.Domain.Companies.Enums.CompanyStatus.Active ? "selected" : null)">Active</option>
+            <option value="Archived" selected="@(Model.StatusFilter == SubmittalTracker.Domain.Companies.Enums.CompanyStatus.Archived ? "selected" : null)">Archived</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="typeFilter" class="form-select">
+            <option value="">All types</option>
+            <option value="GeneralContractor" selected="@(Model.TypeFilter == SubmittalTracker.Domain.Companies.Enums.CompanyType.GeneralContractor ? "selected" : null)">General Contractor</option>
+            <option value="Subcontractor" selected="@(Model.TypeFilter == SubmittalTracker.Domain.Companies.Enums.CompanyType.Subcontractor ? "selected" : null)">Subcontractor</option>
+            <option value="Supplier" selected="@(Model.TypeFilter == SubmittalTracker.Domain.Companies.Enums.CompanyType.Supplier ? "selected" : null)">Supplier</option>
+            <option value="Consultant" selected="@(Model.TypeFilter == SubmittalTracker.Domain.Companies.Enums.CompanyType.Consultant ? "selected" : null)">Consultant</option>
+            <option value="Other" selected="@(Model.TypeFilter == SubmittalTracker.Domain.Companies.Enums.CompanyType.Other ? "selected" : null)">Other</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filter</button>
+    </div>
+</form>
+
+@if (Model.Pager.Items.Count == 0)
+{
+    <div class="alert alert-info">No companies found.</div>
+}
+else
+{
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Pager.Items)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>@item.TypeLabel</td>
+                    <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-id="@item.CompanyId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-action="Edit" asp-route-id="@item.CompanyId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @await Html.PartialAsync("_Pager", Model.Pager.Pager)
+}
