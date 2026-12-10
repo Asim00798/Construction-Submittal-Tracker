@@ -3,6 +3,7 @@ using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Users.Enums;
+using SubmittalTracker.Web.Features.Projects.Details.ViewModels;
 using SubmittalTracker.Web.Features.Projects.SpecSections.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 

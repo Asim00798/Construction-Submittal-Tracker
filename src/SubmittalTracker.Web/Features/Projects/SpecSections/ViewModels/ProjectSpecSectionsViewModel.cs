@@ -1,3 +1,4 @@
+using SubmittalTracker.Web.Features.Projects.Details.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 
 namespace SubmittalTracker.Web.Features.Projects.SpecSections.ViewModels;
