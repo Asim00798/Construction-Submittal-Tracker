@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Web.Features.SpecSections.Details.ViewModels;
 
-namespace SubmittalTracker.Web.Features.SpecSections.Archive;
+namespace SubmittalTracker.Web.Features.SpecSections.Details;
 
 [Authorize(Policy = "Admin")]
 public sealed class SpecSectionsDetailsController : Controller

@@ -9,7 +9,7 @@ using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Web.Features.Submittals.AssignReviewer.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 
-namespace SubmittalTracker.Web.Features.Submittals.Controllers;
+namespace SubmittalTracker.Web.Features.Submittals.AssignReviewer;
 
 /// <summary>ProjectManager-scoped: reviewer assignment and Return-By deadline management.</summary>
 [Authorize(Policy = "PM")]

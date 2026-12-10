@@ -6,7 +6,7 @@ using SubmittalTracker.Domain.SpecSections.Enums;
 using SubmittalTracker.Web.Features.SpecSections.List.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Pagination;
 
-namespace SubmittalTracker.Web.Features.SpecSections.Archive;
+namespace SubmittalTracker.Web.Features.SpecSections.List;
 
 [Authorize(Policy = "PM")]
 public sealed class SpecSectionsListController : Controller

@@ -23,7 +23,7 @@ public static class MvcBuilderExtensions
         {
             options.ViewLocationFormats.Add("/Features/{1}/Views/{0}.cshtml");
             options.ViewLocationFormats.Add("/Shared/Views/{0}.cshtml");
-            options.ViewLocationExpanders.Add(new RoleControllerViewLocationExpander());
+            options.ViewLocationExpanders.Add(new FeatureWorkflowViewLocationExpander());
         });
         return mvcBuilder;
     }

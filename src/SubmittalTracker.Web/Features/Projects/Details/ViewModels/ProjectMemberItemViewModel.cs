@@ -1,6 +1,7 @@
 ﻿using SubmittalTracker.Application.Projects.Dtos;
 using SubmittalTracker.Web.Shared.Formatters;
 
+namespace SubmittalTracker.Web.Features.Projects.Details.ViewModels;
 public sealed class ProjectMemberItemViewModel
 {
     public Guid UserId { get; init; }

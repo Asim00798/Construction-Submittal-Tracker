@@ -2,11 +2,9 @@
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
-using SubmittalTracker.Application.SpecSections.Contracts;
-using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Web.Features.Projects.Create.ViewModels;
 
-namespace SubmittalTracker.Web.Features.Projects.Controllers;
+namespace SubmittalTracker.Web.Features.Projects.Create;
 
 public sealed class ProjectsCreateController : Controller
 {

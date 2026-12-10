@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace SubmittalTracker.Web.Features.Home.Controllers;
+namespace SubmittalTracker.Web.Features.Home.Index;
 
 public sealed class HomeController : Controller
 {

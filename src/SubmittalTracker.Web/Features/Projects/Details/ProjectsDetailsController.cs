@@ -5,7 +5,7 @@ using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Web.Features.Projects.Details.ViewModels;
 
-namespace SubmittalTracker.Web.Features.Projects.Controllers;
+namespace SubmittalTracker.Web.Features.Projects.Details;
 
 public sealed class ProjectsDetailsController : Controller
 {

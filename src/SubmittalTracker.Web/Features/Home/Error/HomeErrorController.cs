@@ -3,14 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Web.Middleware;
 using SubmittalTracker.Web.Shared.ViewModels.Feedback;
 
-namespace SubmittalTracker.Web.Features.Home.Controllers;
+namespace SubmittalTracker.Web.Features.Home.Error;
 
 public sealed class HomeErrorController : Controller
 {
     /// <summary>
-    /// Re-execution target for <c>UseStatusCodePagesWithReExecute</c>. Dispatches on
-    /// the code passed in the query string. 403 renders the AccessDenied view;
-    /// everything else renders NotFound.
+    /// Re-execution target for <c>UseStatusCodePagesWithReExecute</c>. Renders the
+    /// 403 view for authorization failures; the 404 view for everything else.
     /// </summary>
     [AllowAnonymous]
     [HttpGet]
@@ -22,11 +21,15 @@ public sealed class HomeErrorController : Controller
         return code switch
         {
             StatusCodes.Status403Forbidden
-                => View("~/Shared/Views/AccessDenied.cshtml"),
-            _ => View("~/Shared/Views/NotFound.cshtml")
+                => View("~/Shared/Views/Errors/AccessDenied.cshtml"),
+            _ => View("~/Shared/Views/Errors/NotFound.cshtml")
         };
     }
 
+    /// <summary>
+    /// Re-execution target for <see cref="Middleware.GlobalExceptionMiddleware"/>.
+    /// Renders the error view with the exception context stored by the middleware.
+    /// </summary>
     [AllowAnonymous]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -37,7 +40,7 @@ public sealed class HomeErrorController : Controller
         var correlationId = HttpContext.Items[ErrorItemKeys.CorrelationId] as string;
         var exception = HttpContext.Items[ErrorItemKeys.Exception] as Exception;
 
-        return View(new ErrorViewModel
+        return View("~/Shared/Views/Errors/Error.cshtml", new ErrorViewModel
         {
             StatusCode = statusCode,
             Title = ReasonPhrases(statusCode),

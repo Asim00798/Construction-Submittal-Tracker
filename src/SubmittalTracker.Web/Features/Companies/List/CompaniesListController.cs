@@ -6,7 +6,7 @@ using SubmittalTracker.Domain.Companies.Enums;
 using SubmittalTracker.Web.Features.Companies.List.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Pagination;
 
-namespace SubmittalTracker.Web.Features.Companies.Index;
+namespace SubmittalTracker.Web.Features.Companies.List;
 
 [Authorize(Policy = "Admin")]
 public sealed class CompaniesListController : Controller

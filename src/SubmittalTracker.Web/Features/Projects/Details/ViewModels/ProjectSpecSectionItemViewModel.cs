@@ -1,5 +1,6 @@
 ﻿using SubmittalTracker.Application.SpecSections.Dtos;
 
+namespace SubmittalTracker.Web.Features.Projects.Details.ViewModels;
 public sealed class ProjectSpecSectionItemViewModel
 {
     public Guid SpecSectionId { get; init; }
