@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using SubmittalTracker.Application.Projects.Dtos;
 using SubmittalTracker.Application.Shared.Exceptions;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.Submittals.Dtos;
 using SubmittalTracker.Domain.Companies.Enums;
 using SubmittalTracker.Domain.Projects.Enums;
@@ -64,15 +65,14 @@ public sealed partial class SubmittalsService
     }
 
     public async Task<Guid> AddDraftDocumentAsync(
-        Guid submittalId, Stream content, string fileName, string contentType, string? description,
+        Guid submittalId, FileUpload upload,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(upload);
         EnsureInRole(UserRole.Submitter);
 
         // A2 — validate before opening the transaction and before touching storage.
-        await _fileUploadValidator.ValidateAsync(content, fileName, contentType, ct: ct);
-
+        await _fileUploadValidator.ValidateAsync(upload, ct: ct);
         return await _uow.ExecuteInTransactionAsync(async innerCt =>
         {
             var submittal = await LoadSubmittalAsync(submittalId, innerCt);
@@ -87,8 +87,7 @@ public sealed partial class SubmittalsService
                     $"Cannot add documents while the submittal is in status {submittal.Status}.");
 
             // File Storage Design PF-01 — file bytes first, then the DB row.
-            var fileId = await _fileStorage.SaveAsync(
-                content, fileName, contentType, description, innerCt);
+            var fileId = await _fileStorage.SaveAsync(upload, innerCt);
 
             submittal.AddDocument(FileReference.Create(fileId));
 

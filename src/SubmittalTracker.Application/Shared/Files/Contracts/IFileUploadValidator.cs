@@ -1,4 +1,6 @@
-﻿namespace SubmittalTracker.Application.Shared.Contracts;
+﻿using SubmittalTracker.Application.Shared.Files.Dtos;
+
+namespace SubmittalTracker.Application.Shared.Files.Contracts;
 
 /// <summary>
 /// Validates an uploaded file before it is persisted via
@@ -13,15 +15,11 @@ public interface IFileUploadValidator
     /// Validates the upload. Throws <c>InvariantViolationException</c>
     /// (mapped to HTTP 400) on rejection.
     /// <para>
-    /// <paramref name="content"/> must be seekable — the validator reads
+    /// <see cref="FileUpload.Content"/> must be seekable — the validator reads
     /// leading bytes to verify magic signatures and resets position so the
-    /// caller can pass the stream to <c>IFileStorageService.SaveAsync</c>.
+    /// caller can pass the same <see cref="FileUpload"/> to
+    /// <see cref="IFileStorageService.SaveAsync"/>.
     /// </para>
     /// </summary>
-    Task ValidateAsync(
-        Stream content,
-        string fileName,
-        string? declaredContentType,
-        long? declaredSizeBytes = null,
-        CancellationToken ct = default);
+    Task ValidateAsync(FileUpload upload, CancellationToken ct = default);
 }

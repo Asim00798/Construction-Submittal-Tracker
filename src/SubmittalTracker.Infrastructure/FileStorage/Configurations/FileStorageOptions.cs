@@ -1,4 +1,4 @@
-﻿namespace SubmittalTracker.Infrastructure.FileStorage.Services;
+﻿namespace SubmittalTracker.Infrastructure.FileStorage.Configurations;
 
 public sealed class FileStorageOptions
 {

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.Submittals.Contracts;
 using SubmittalTracker.Application.Submittals.Dtos;
 using SubmittalTracker.Application.Users.Contracts;
@@ -208,12 +209,12 @@ public sealed class SubmittalSubmitController : Controller
     private async Task<SubmitRevisionResult> SubmitWithUploadStreamsAsync(
         Guid id, SubmittalSubmitRevisionViewModel model, CancellationToken ct)
     {
-        var uploads = new List<DocumentUpload>(model.Files!.Count);
+        var uploads = new List<FileUpload>(model.Files!.Count);
         try
         {
             foreach (var file in model.Files)
             {
-                uploads.Add(new DocumentUpload(
+                uploads.Add(new FileUpload(
                     file.OpenReadStream(),
                     file.FileName,
                     file.ContentType,

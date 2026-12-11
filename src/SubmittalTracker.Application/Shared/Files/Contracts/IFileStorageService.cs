@@ -1,6 +1,6 @@
-using SubmittalTracker.Application.Shared.Dtos;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 
-namespace SubmittalTracker.Application.Shared.Contracts;
+namespace SubmittalTracker.Application.Shared.Files.Contracts;
 
 /// <summary>
 /// File storage capability. Contract owned by Application; implementation in Infrastructure.
@@ -12,12 +12,7 @@ public interface IFileStorageService
     /// Persists the stream to storage and stages the metadata row (via Infrastructure).
     /// Returns the new FileId. Committed when the caller commits the unit of work.
     /// </summary>
-    Task<Guid> SaveAsync(
-        Stream content,
-        string fileName,
-        string contentType,
-        string? description,
-        CancellationToken ct = default);
+    Task<Guid> SaveAsync(FileUpload upload,CancellationToken ct = default);
 
     /// <summary>Returns stored metadata. Throws <c>NotFoundException</c> if absent.</summary>
     Task<FileMetadataDto> GetMetadataAsync(Guid fileId, CancellationToken ct = default);

@@ -1,4 +1,5 @@
-﻿using SubmittalTracker.Application.Shared.Contracts;
+﻿using SubmittalTracker.Application.Shared.Files.Contracts;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Domain.Shared.Exceptions;
 
 namespace SubmittalTracker.Infrastructure.FileStorage.Services;
@@ -21,26 +22,23 @@ internal sealed class FileUploadValidator : IFileUploadValidator
         };
 
     public Task ValidateAsync(
-        Stream content,
-        string fileName,
-        string? declaredContentType,
-        long? declaredSizeBytes = null,
+        FileUpload upload,
         CancellationToken ct = default)
     {
-        if (content is null)
+        if (upload.Content is null)
             throw new InvariantViolationException("File content is required.");
 
-        if (!content.CanSeek)
+        if (!upload.Content.CanSeek)
             throw new InvariantViolationException(
                 "Upload stream must be seekable for content verification.");
 
-        if (string.IsNullOrWhiteSpace(fileName))
+        if (string.IsNullOrWhiteSpace(upload.FileName))
             throw new InvariantViolationException("File name is required.");
 
-        ValidateSize(content, declaredSizeBytes);
-        ValidateExtension(fileName);
-        ValidateMagicBytes(content, fileName);
-        ValidateContentType(declaredContentType);
+        ValidateSize(upload.Content, upload.Length);       // ← was upload.SizeBytes
+        ValidateExtension(upload.FileName);
+        ValidateMagicBytes(upload.Content, upload.FileName);
+        ValidateContentType(upload.ContentType);
 
         return Task.CompletedTask;
     }
@@ -49,6 +47,9 @@ internal sealed class FileUploadValidator : IFileUploadValidator
 
     private static void ValidateSize(Stream content, long? declaredSizeBytes)
     {
+        // Trust the declared size when provided (faster); fall back to stream
+        // length when not. Either way the true size is measured during copy —
+        // see LocalFileStorageService.SaveAsync.
         var size = declaredSizeBytes ?? content.Length;
         if (size > MaxFileSizeBytes)
             throw new InvariantViolationException(

@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.Submittals.Dtos;
 using SubmittalTracker.Domain.Shared.Exceptions;
 using SubmittalTracker.Domain.Shared.ValueObjects;
@@ -68,8 +69,7 @@ public sealed partial class SubmittalsService
             var fileRefs = new List<FileReference>(documents.Count);
             foreach (var upload in documents)
             {
-                var fileId = await _fileStorage.SaveAsync(
-                    upload.Content, upload.FileName, upload.ContentType, upload.Description, innerCt);
+                var fileId = await _fileStorage.SaveAsync(upload, innerCt);
                 fileRefs.Add(FileReference.Create(fileId));
             }
 
@@ -98,8 +98,7 @@ public sealed partial class SubmittalsService
     {
         foreach (var upload in documents)
         {
-            await _fileUploadValidator.ValidateAsync(
-                upload.Content, upload.FileName, upload.ContentType, upload.Length, ct);
+            await _fileUploadValidator.ValidateAsync(upload, ct);
         }
     }
 

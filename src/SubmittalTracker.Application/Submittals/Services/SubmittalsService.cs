@@ -4,6 +4,7 @@ using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
 using SubmittalTracker.Application.Shared.Contracts;
 using SubmittalTracker.Application.Shared.Exceptions;
+using SubmittalTracker.Application.Shared.Files.Contracts;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Application.Submittals.Contracts;
 using SubmittalTracker.Application.Submittals.Internal;

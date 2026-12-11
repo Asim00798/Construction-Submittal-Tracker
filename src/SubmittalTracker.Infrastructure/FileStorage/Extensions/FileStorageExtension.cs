@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SubmittalTracker.Application.Shared.Contracts;
+using SubmittalTracker.Application.Shared.Files.Contracts;
+using SubmittalTracker.Infrastructure.FileStorage.Configurations;
 using SubmittalTracker.Infrastructure.FileStorage.Services;
 
 namespace SubmittalTracker.Infrastructure.FileStorage.Extensions;

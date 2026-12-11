@@ -1,3 +1,4 @@
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.Submittals.Dtos;
 using SubmittalTracker.Domain.Submittals.Enums;
 
@@ -7,7 +8,7 @@ public interface ISubmittalsService
 {
     // Write — draft phase
     Task<CreateSubmittalResult> CreateSubmittalAsync(CreateSubmittalRequest request, CancellationToken ct = default);
-    Task<Guid> AddDraftDocumentAsync(Guid submittalId, Stream content, string fileName, string contentType, string? description, CancellationToken ct = default);
+    Task<Guid> AddDraftDocumentAsync(Guid submittalId,FileUpload upload, CancellationToken ct = default);
     Task RemoveDraftDocumentAsync(Guid submittalId, Guid documentId, CancellationToken ct = default);
 
     // Write — submission

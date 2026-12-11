@@ -1,4 +1,4 @@
-﻿namespace SubmittalTracker.Application.Shared.Dtos;
+﻿namespace SubmittalTracker.Application.Shared.Files.Dtos;
 
 /// <summary>
 /// Metadata for a stored file, returned by <c>IFileStorageService.GetMetadataAsync</c>.

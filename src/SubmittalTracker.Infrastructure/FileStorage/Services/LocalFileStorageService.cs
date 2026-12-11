@@ -2,9 +2,11 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SubmittalTracker.Application.Shared.Contracts;
-using SubmittalTracker.Application.Shared.Dtos;
 using SubmittalTracker.Application.Shared.Exceptions;
+using SubmittalTracker.Application.Shared.Files.Contracts;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.Users.Contracts;
+using SubmittalTracker.Infrastructure.FileStorage.Configurations;
 using SubmittalTracker.Infrastructure.FileStorage.Entities;
 using SubmittalTracker.Infrastructure.Persistence.Context;
 using System.Security;
@@ -53,18 +55,15 @@ public sealed class LocalFileStorageService : IFileStorageService
     }
 
     public async Task<Guid> SaveAsync(
-        Stream content,
-        string fileName,
-        string contentType,
-        string? description,
+        FileUpload upload,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(content);
-        if (string.IsNullOrWhiteSpace(fileName))
-            throw new ArgumentException("File name is required.", nameof(fileName));
+        ArgumentNullException.ThrowIfNull(upload);
+        if (string.IsNullOrWhiteSpace(upload.FileName))
+            throw new ArgumentException("File name is required.", nameof(upload.FileName));
 
         var fileId = Guid.NewGuid();
-        var storagePath = BuildStoragePath(fileId, fileName);
+        var storagePath = BuildStoragePath(fileId, upload.FileName);
         var fullPath = Path.Combine(_options.RootPath, storagePath);
 
         // Write bytes to disk BEFORE staging the metadata row (File Storage Design PF-01).
@@ -73,17 +72,17 @@ public sealed class LocalFileStorageService : IFileStorageService
         long sizeBytes;
         await using (var output = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
         {
-            await content.CopyToAsync(output, ct);
+            await upload.Content.CopyToAsync(output, ct);
             sizeBytes = output.Length;
         }
 
         var storedFile = new StoredFile(
             fileId,
-            fileName,
-            contentType,
+            upload.FileName,
+            upload.ContentType,
             sizeBytes,
             storagePath,
-            description,
+            upload.Description,
             _clock.UtcNow,
             _currentUser.UserId);
 
@@ -91,7 +90,7 @@ public sealed class LocalFileStorageService : IFileStorageService
 
         _logger.LogInformation(
             "File {FileId} ({FileName}, {SizeBytes} bytes) staged for persistence by {UserId}",
-            fileId, fileName, sizeBytes, _currentUser.UserId);
+            fileId, upload.FileName, sizeBytes, _currentUser.UserId);
 
         return fileId;
     }
