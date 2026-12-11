@@ -1,3 +1,4 @@
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 using SubmittalTracker.Web.Shared.ViewModels.Status;
 
@@ -18,6 +19,13 @@ public sealed class SubmittalDetailsViewModel
     public string CompanyName { get; init; } = string.Empty;
     public Guid ProjectId { get; init; }
     public Guid CurrentRevisionId { get; init; }
+
+    /// <summary>
+    /// Metadata (filename, size, type) keyed by FileId for every document
+    /// referenced by any revision of this submittal.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, FileMetadataDto> DocumentMetadata { get; init; }
+        = new Dictionary<Guid, FileMetadataDto>();
 
     public IReadOnlyList<SubmittalRevisionItemViewModel> Revisions { get; init; } = Array.Empty<SubmittalRevisionItemViewModel>();
     public IReadOnlyList<SubmittalAuditItemViewModel> AuditTrail { get; init; } = Array.Empty<SubmittalAuditItemViewModel>();

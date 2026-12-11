@@ -1,4 +1,5 @@
-﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+﻿@using SubmittalTracker.Domain.Submittals.Enums
+@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
 
 @model SubmittalDetailsViewModel
 @{
@@ -18,39 +19,39 @@
     <div>
         @if (Model.Actions.CanAssignReviewer)
         {
-            <a asp-controller="SubmittalManager" asp-action="AssignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Assign reviewer</a>
+            <a asp-controller="SubmittalAssignReviewer" asp-action="AssignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Assign reviewer</a>
         }
         @if (Model.Actions.CanReassignReviewer)
         {
-            <a asp-controller="SubmittalManager" asp-action="ReassignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Reassign reviewer</a>
+            <a asp-controller="SubmittalAssignReviewer" asp-action="ReassignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Reassign reviewer</a>
         }
         @if (Model.Actions.CanRecordDecision)
         {
-            <a asp-controller="SubmittalReviewer" asp-action="RecordDecision" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Record decision</a>
+            <a asp-controller="SubmittalReviewerRecordDecision" asp-action="RecordDecision" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Record decision</a>
         }
         @if (Model.Actions.CanAcknowledge)
         {
-            <a asp-controller="SubmittalSubmitter" asp-action="Acknowledge" asp-route-id="@Model.SubmittalId" class="btn btn-success">Acknowledge</a>
+            <a asp-controller="SubmittalClosure" asp-action="Acknowledge" asp-route-id="@Model.SubmittalId" class="btn btn-success">Acknowledge</a>
         }
         @if (Model.Actions.CanSubmitInitial)
         {
-            <a asp-controller="SubmittalSubmitter" asp-action="SubmitInitial" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit</a>
+            <a asp-controller="SubmittalSubmit" asp-action="SubmitInitial" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit</a>
         }
         @if (Model.Actions.CanSubmitNewRevision)
         {
-            <a asp-controller="SubmittalSubmitter" asp-action="SubmitRevision" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit revision</a>
+            <a asp-controller="SubmittalSubmit" asp-action="SubmitRevision" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit revision</a>
         }
         @if (Model.Actions.CanSetPlannedReturnByDate || Model.Actions.CanOverrideReturnByDate)
         {
-            <a asp-controller="SubmittalManager" asp-action="ReturnBy" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Return-By date</a>
+            <a asp-controller="SubmittalReturnBy" asp-action="ReturnBy" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Return-By date</a>
         }
         @if (Model.Actions.CanWithdraw)
         {
-            <a asp-controller="SubmittalSubmitter" asp-action="Withdraw" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Withdraw</a>
+            <a asp-controller="SubmittalWithdraw" asp-action="Withdraw" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Withdraw</a>
         }
         @if (Model.Actions.CanAbandon)
         {
-            <a asp-controller="SubmittalSubmitter" asp-action="Abandon" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Abandon</a>
+            <a asp-controller="SubmittalClosure" asp-action="Abandon" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Abandon</a>
         }
     </div>
 </div>
@@ -81,22 +82,16 @@
 
 @if (Model.Actions.CanAddDocument)
 {
-    <div class="card mb-3">
-        <div class="card-body">
-            <h2 class="h5">Add document</h2>
-            <form asp-controller="SubmittalSubmitter" asp-action="AddDocument" asp-route-id="@Model.SubmittalId" method="post" enctype="multipart/form-data" class="row g-2 mt-2">
-                <div class="col-md-6">
-                    <input type="file" name="File" class="form-control" required />
-                </div>
-                <div class="col-md-4">
-                    <input type="text" name="Description" class="form-control" placeholder="Description (optional)" maxlength="500" />
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-outline-primary w-100">Upload</button>
-                </div>
-            </form>
-            <div class="form-text mt-2">PDF, DWG, DOCX, XLSX, PNG, JPG, ZIP. Max 100 MB per file.</div>
-        </div>
+    <div class="mb-3">
+        <a asp-controller="SubmittalDocuments"
+           asp-action="Upload"
+           asp-route-submittalId="@Model.SubmittalId"
+           class="btn btn-outline-primary">
+            Attach document
+        </a>
+        <span class="text-muted small ms-2">
+            PDF, DWG, DOCX, XLSX, PNG, JPG, ZIP. Max 100 MB per file.
+        </span>
     </div>
 }
 
@@ -184,25 +179,40 @@ else
                     <ul class="list-unstyled mb-0">
                         @foreach (var doc in rev.Documents)
                         {
+                            Model.DocumentMetadata.TryGetValue(doc.FileId, out var metadata);
+                            var displayName = metadata?.FileName ?? $"file-{doc.FileId.ToString("N").Substring(0, 8)}";
+                            var displaySize = metadata is not null
+                            ? $"{(metadata.SizeBytes / 1024.0 / 1024.0).ToString("0.0")} MB"
+                            : null;
+
                             <li class="d-flex justify-content-between align-items-center py-1">
-                                <span class="text-muted small">
-                                    File @doc.FileId.ToString().Substring(0, 8)...
-                                    (uploaded @doc.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                                <span>
+                                    📄 <strong>@displayName</strong>
+                                    @if (displaySize is not null)
+                                    {
+                                        <span class="text-muted small ms-2">@displaySize</span>
+                                    }
+                                    <span class="text-muted small ms-2">
+                                        (uploaded @doc.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                                    </span>
                                 </span>
                                 <span>
-                                    <a asp-controller="Submittals"
-                                       asp-action="DownloadDocument"
-                                       asp-route-id="@Model.SubmittalId"
+                                    <a asp-controller="SubmittalDocuments"
+                                       asp-action="Download"
+                                       asp-route-submittalId="@Model.SubmittalId"
                                        asp-route-documentId="@doc.DocumentId"
-                                       class="btn btn-sm btn-outline-primary">Download</a>
+                                       class="btn btn-sm btn-outline-primary">
+                                        Download
+                                    </a>
                                     @if (rev.IsCurrent && Model.Actions.CanRemoveDocument)
                                     {
-                                        <form asp-controller="SubmittalSubmitter"
-                                              asp-action="RemoveDocument"
-                                              asp-route-id="@Model.SubmittalId"
+                                        <form asp-controller="SubmittalDocuments"
+                                              asp-action="Remove"
+                                              asp-route-submittalId="@Model.SubmittalId"
+                                              asp-route-documentId="@doc.DocumentId"
                                               method="post"
-                                              class="d-inline">
-                                            <input type="hidden" name="documentId" value="@doc.DocumentId" />
+                                              class="d-inline"
+                                              onsubmit="return confirm('Remove this document?');">
                                             <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
                                         </form>
                                     }
@@ -251,5 +261,5 @@ else
 </div>
 
 <div class="mt-3">
-    <a asp-controller="Submittals" asp-action="Index" class="btn btn-link">Back to list</a>
+    <a asp-controller="SubmittalsList" asp-action="Index" class="btn btn-link">Back to list</a>
 </div>

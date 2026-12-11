@@ -77,13 +77,13 @@ public sealed class CompaniesCreateController : Controller
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The creation result carrying the new company's ID.</returns>
     private Task<CreateCompanyResult> CreateCompanyAsync(
-        CompanyCreateViewModel model,
-        CancellationToken ct)
+    CompanyCreateViewModel model,
+    CancellationToken ct)
     {
         return _write.CreateCompanyAsync(new CreateCompanyRequest
         {
             Name = model.Name,
-            Type = model.Type,
+            Type = model.Type!.Value,   // ← safe: [Required] + [ModelState.IsValid] guarantees non-null
             ContactName = model.ContactName,
             ContactPhone = model.ContactPhone,
             ContactEmail = model.ContactEmail,

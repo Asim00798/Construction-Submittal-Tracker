@@ -34,7 +34,7 @@
             @foreach (SubmittalStatus s in Enum.GetValues<SubmittalStatus>())
             {
                 <option value="@s" selected="@(Model.StatusFilter == s ? "selected" : null)">
-                    @SubmittalsListController.FormatStatus(s)
+                    @SubmittalFormatter.FormatStatus(s)
                 </option>
             }
         </select>

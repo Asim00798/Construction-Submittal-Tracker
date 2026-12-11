@@ -1,8 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using SubmittalTracker.Application.Companies.Contracts;
 using SubmittalTracker.Application.Companies.Dtos;
 using SubmittalTracker.Application.Projects.Contracts;
 using SubmittalTracker.Application.Projects.Dtos;
+using SubmittalTracker.Application.Shared.Exceptions;
+using SubmittalTracker.Application.Shared.Files.Contracts;
+using SubmittalTracker.Application.Shared.Files.Dtos;
 using SubmittalTracker.Application.SpecSections.Contracts;
 using SubmittalTracker.Application.SpecSections.Dtos;
 using SubmittalTracker.Application.Submittals.Contracts;
@@ -13,6 +17,7 @@ using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Web.Features.Submittals.Details.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 using SubmittalTracker.Web.Shared.ViewModels.Status;
+using SubmittalTracker.Web.Shared.Formatters;
 
 namespace SubmittalTracker.Web.Features.Submittals.Details;
 
@@ -25,6 +30,8 @@ public sealed class SubmittalsDetailsController : Controller
     private readonly ICompanyQueryService _companyRead;
     private readonly IUserQueryService _userRead;
     private readonly ICurrentUserService _currentUser;
+    private readonly IFileStorageService _storage;
+    private readonly ILogger<SubmittalsDetailsController> _logger;
 
     public SubmittalsDetailsController(
         ISubmittalQueryService read,
@@ -32,7 +39,9 @@ public sealed class SubmittalsDetailsController : Controller
         ISpecSectionQueryService specSectionRead,
         ICompanyQueryService companyRead,
         IUserQueryService userRead,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IFileStorageService storage,
+        ILogger<SubmittalsDetailsController> logger)
     {
         _read = read;
         _projectRead = projectRead;
@@ -40,6 +49,8 @@ public sealed class SubmittalsDetailsController : Controller
         _companyRead = companyRead;
         _userRead = userRead;
         _currentUser = currentUser;
+        _storage = storage;
+        _logger = logger;
     }
 
     [HttpGet]
@@ -49,7 +60,8 @@ public sealed class SubmittalsDetailsController : Controller
         var (submittal, shortCircuit) = await ResolveAuthorizedSubmittalAsync(id, ct);
         if (shortCircuit is { } shortCircuitResult) return shortCircuitResult;
 
-        // Step 2 — Load all auxiliary data (project, spec section, company, audit, user names).
+        // Step 2 — Load all auxiliary data (project, spec section, company, audit,
+        // user names, revision view models, and document metadata).
         var details = await LoadDetailsDataAsync(submittal!, ct);
 
         // Step 3 — Compute action flags based on role + current status.
@@ -88,9 +100,9 @@ public sealed class SubmittalsDetailsController : Controller
     // ── Step 2 ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// Container for the six auxiliary data loads performed in step 2. Bundled into
+    /// Container for the auxiliary data loads performed in step 2. Bundled into
     /// a record so step 3 (action flags) and step 4 (rendering) can share the data
-    /// without threading six parameters.
+    /// without threading seven parameters.
     /// </summary>
     private sealed record SubmittalDetailsData(
         ProjectDetailsDto? Project,
@@ -98,18 +110,22 @@ public sealed class SubmittalsDetailsController : Controller
         CompanyDetailsDto? Company,
         IReadOnlyList<SubmittalAuditEntryDto> Audit,
         IReadOnlyDictionary<Guid, string> UserNames,
-        IReadOnlyList<SubmittalRevisionItemViewModel> Revisions);
+        IReadOnlyList<SubmittalRevisionItemViewModel> Revisions,
+        IReadOnlyDictionary<Guid, FileMetadataDto> DocumentMetadata);
 
     /// <summary>
-    /// Step 2 of GET Details — loads all auxiliary data needed by the view. Six
-    /// queries executed sequentially against the same request-scoped DbContext
+    /// Step 2 of GET Details — loads all auxiliary data needed by the view.
+    /// Queries execute sequentially against the same request-scoped DbContext
     /// (thread safety — see <c>DashboardController.LoadRemindersAsync</c> note).
     /// <para>
-    /// <b>N+1 note:</b> <see cref="LoadUserNamesAsync"/> performs one query per
-    /// distinct user appearing in the revisions. For a heavily-revised submittal
-    /// (many revisions, many reviewers), this can be dozens of queries. Consider
-    /// a <c>GetUsersByIdsAsync</c> method on <c>IUserQueryService</c> if this
-    /// becomes a measured problem.
+    /// <b>N+1 notes:</b> two bounded N+1s are by design here:
+    /// <list type="bullet">
+    ///   <item><see cref="LoadUserNamesAsync"/> — one query per distinct user in revisions.</item>
+    ///   <item><see cref="LoadDocumentMetadataAsync"/> — one query per document across revisions.</item>
+    /// </list>
+    /// Both are bounded to (revisions × documents/users) per submittal — typically
+    /// under 15 lookups total. Batch methods on the query services are deferred until
+    /// a real performance signal appears.
     /// </para>
     /// </summary>
     private async Task<SubmittalDetailsData> LoadDetailsDataAsync(
@@ -121,8 +137,10 @@ public sealed class SubmittalsDetailsController : Controller
         var audit = await _read.GetAuditHistoryAsync(submittal.SubmittalId, ct);
         var userNames = await LoadUserNamesAsync(CollectUserIds(submittal), ct);
         var revisions = MapRevisions(submittal, userNames);
+        var documentMetadata = await LoadDocumentMetadataAsync(submittal, ct);
 
-        return new SubmittalDetailsData(project, specSection, company, audit, userNames, revisions);
+        return new SubmittalDetailsData(
+            project, specSection, company, audit, userNames, revisions, documentMetadata);
     }
 
     /// <summary>
@@ -154,6 +172,42 @@ public sealed class SubmittalsDetailsController : Controller
             if (user is not null) map[id] = user.DisplayName;
         }
         return map;
+    }
+
+    /// <summary>
+    /// Loads metadata (filename, size, content type) for every document referenced
+    /// by the submittal's revisions. Returns a dictionary keyed by FileId so the view
+    /// can look up display data per document.
+    /// <para>
+    /// Missing metadata (a document row referencing a Files row that no longer exists)
+    /// is a data-integrity issue. Logged at Warning and omitted from the dictionary —
+    /// the view renders the raw FileId as a fallback rather than breaking the page.
+    /// </para>
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, FileMetadataDto>> LoadDocumentMetadataAsync(
+        SubmittalDetailsDto submittal, CancellationToken ct)
+    {
+        var fileIds = submittal.Revisions
+            .SelectMany(r => r.Documents)
+            .Select(d => d.FileId)
+            .Distinct()
+            .ToList();
+
+        var result = new Dictionary<Guid, FileMetadataDto>(fileIds.Count);
+        foreach (var fileId in fileIds)
+        {
+            try
+            {
+                result[fileId] = await _storage.GetMetadataAsync(fileId, ct);
+            }
+            catch (NotFoundException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Document metadata missing for FileId {FileId} on submittal {SubmittalId}",
+                    fileId, submittal.SubmittalId);
+            }
+        }
+        return result;
     }
 
     /// <summary>
@@ -284,7 +338,7 @@ public sealed class SubmittalsDetailsController : Controller
             SubmittalId = submittal.SubmittalId,
             Number = submittal.Number,
             Title = submittal.Title,
-            TypeLabel = FormatType(submittal.Type),
+            TypeLabel = SubmittalFormatter.FormatType(submittal.Type),
             StatusBadge = StatusBadgeViewModel.From(submittal.Status),
             CreatedAt = submittal.CreatedAt,
             ClosedAt = submittal.ClosedAt,
@@ -296,7 +350,8 @@ public sealed class SubmittalsDetailsController : Controller
             Revisions = details.Revisions,
             AuditTrail = details.Audit.Select(MapAudit).ToList(),
             Actions = actions,
-            Breadcrumbs = BuildDetailsBreadcrumbs(submittal)
+            Breadcrumbs = BuildDetailsBreadcrumbs(submittal),
+            DocumentMetadata = details.DocumentMetadata
         });
     }
 
@@ -317,46 +372,9 @@ public sealed class SubmittalsDetailsController : Controller
     private static SubmittalAuditItemViewModel MapAudit(SubmittalAuditEntryDto entry) => new()
     {
         TransitionId = entry.TransitionId,
-        FromStatusLabel = FormatStatus(entry.FromStatus),
-        ToStatusLabel = FormatStatus(entry.ToStatus),
+        FromStatusLabel = SubmittalFormatter.FormatStatus(entry.FromStatus),
+        ToStatusLabel = SubmittalFormatter.FormatStatus(entry.ToStatus),
         ChangedAt = entry.ChangedAt,
         Reason = entry.Reason
-    };
-
-    // ── Shared formatters ─────────────────────────────────────────
-
-    /// <summary>
-    /// Maps a <see cref="SubmittalType"/> enum value to its display label.
-    /// Internal static so other Submittal controllers can reuse without duplicating.
-    /// </summary>
-    internal static string FormatType(SubmittalType type) => type switch
-    {
-        SubmittalType.ShopDrawing => "Shop Drawing",
-        SubmittalType.ProductData => "Product Data",
-        SubmittalType.Sample => "Sample",
-        SubmittalType.Mockup => "Mockup",
-        SubmittalType.OAndM => "O&M Manual",
-        SubmittalType.Warranty => "Warranty",
-        SubmittalType.Certification => "Certification",
-        _ => type.ToString()
-    };
-
-    /// <summary>
-    /// Maps a <see cref="SubmittalStatus"/> enum value to its display label.
-    /// Internal static so other Submittal controllers can reuse without duplicating.
-    /// </summary>
-    internal static string FormatStatus(SubmittalStatus status) => status switch
-    {
-        SubmittalStatus.Draft => "Draft",
-        SubmittalStatus.Submitted => "Submitted",
-        SubmittalStatus.UnderReview => "Under Review",
-        SubmittalStatus.Approved => "Approved",
-        SubmittalStatus.AwaitingAcknowledgement => "Awaiting Acknowledgement",
-        SubmittalStatus.Closed => "Closed",
-        SubmittalStatus.RevisionRequired => "Revision Required",
-        SubmittalStatus.Rejected => "Rejected",
-        SubmittalStatus.Withdrawn => "Withdrawn",
-        SubmittalStatus.Abandoned => "Abandoned",
-        _ => status.ToString()
-    };
+    }; 
 }

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using SubmittalTracker.Application.Users.Contracts;
@@ -14,7 +15,14 @@ public static class ServiceCollectionExtensions
         services
             .AddControllersWithViews(options =>
             {
+                // All actions require authentication by default; [AllowAnonymous]
+                // overrides per action where needed (login, home, error pages).
                 options.Filters.Add(new AuthorizeFilter());
+
+                // All state-changing HTTP verbs validate the anti-forgery token
+                // by default — a forgotten attribute on any future POST action
+                // is no longer a CSRF vulnerability.
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
             })
             .AddFeatureViewLocations();
 
@@ -39,16 +47,14 @@ public static class ServiceCollectionExtensions
 
         services.ConfigureApplicationCookie(options =>
         {
-            options.Events.OnRedirectToLogin = ctx =>
-            {
-                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return Task.CompletedTask;
-            };
-            options.Events.OnRedirectToAccessDenied = ctx =>
-            {
-                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return Task.CompletedTask;
-            };
+            // Match the actual route — there is no AccountController; the account
+            // feature is split into AccountLoginController and
+            // AccountChangePasswordController. Pointing LoginPath at the real route
+            // restores the default redirect-to-login behavior for unauthenticated
+            // requests (previously overridden to 403, which was user-hostile for
+            // expired sessions).
+            options.LoginPath = "/account/login";
+            options.AccessDeniedPath = "/home/status?code=403";
         });
 
         services.AddHttpContextAccessor();

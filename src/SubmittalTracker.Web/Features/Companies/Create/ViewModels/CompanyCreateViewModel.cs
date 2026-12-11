@@ -10,9 +10,11 @@ public sealed class CompanyCreateViewModel
     [Display(Name = "Company name")]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
+    // Nullable so [Required] actually enforces a selection. A non-nullable enum
+    // defaults to GeneralContractor (value 0), silently bypassing the attribute.
+    [Required(ErrorMessage = "Select a company type.")]
     [Display(Name = "Company type")]
-    public CompanyType Type { get; set; }
+    public CompanyType? Type { get; set; }
 
     [StringLength(100)]
     [Display(Name = "Contact name")]

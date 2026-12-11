@@ -19,15 +19,17 @@ var app = builder.Build();
 
 app.UseWebPipeline();
 
-// Startup tasks. Migrations are applied manually before deployment
-// (`dotnet ef database update`); only seeding runs here.
-using (var scope = app.Services.CreateScope())
-{
-    await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
-}
-
 try
 {
+    // Startup tasks. Migrations are applied manually before deployment
+    // (`dotnet ef database update`); only seeding runs here. Inside the try
+    // block so seed failures reach the Serilog fatal handler and the flush
+    // in `finally` still runs.
+    using (var scope = app.Services.CreateScope())
+    {
+        await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
+    }
+
     Log.Information("Starting {App}", "SubmittalTracker.Web");
     app.Run();
 }

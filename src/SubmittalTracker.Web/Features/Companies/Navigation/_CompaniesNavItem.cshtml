@@ -1,7 +1,8 @@
 ﻿@{
-    var isActive = ViewContext.RouteData.Values["controller"]?.ToString() == "Companies";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var isActive = controller?.StartsWith("Companies", StringComparison.Ordinal) == true;
 }
 <li class="nav-item">
     <a class="nav-link @(isActive ? "active" : "")"
-       asp-controller="Companies" asp-action="Index">Companies</a>
+       asp-controller="CompaniesList" asp-action="Index">Companies</a>
 </li>
