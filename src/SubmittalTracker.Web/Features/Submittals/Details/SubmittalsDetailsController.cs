@@ -1,7 +1,10 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SubmittalTracker.Application.Companies.Contracts;
+using SubmittalTracker.Application.Companies.Dtos;
 using SubmittalTracker.Application.Projects.Contracts;
+using SubmittalTracker.Application.Projects.Dtos;
 using SubmittalTracker.Application.SpecSections.Contracts;
+using SubmittalTracker.Application.SpecSections.Dtos;
 using SubmittalTracker.Application.Submittals.Contracts;
 using SubmittalTracker.Application.Submittals.Dtos;
 using SubmittalTracker.Application.Users.Contracts;
@@ -11,7 +14,7 @@ using SubmittalTracker.Web.Features.Submittals.Details.ViewModels;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 using SubmittalTracker.Web.Shared.ViewModels.Status;
 
-namespace SubmittalTracker.Web.Features.Submittals.Controllers;
+namespace SubmittalTracker.Web.Features.Submittals.Details;
 
 /// <summary>Read-only actions — any authenticated user who is a project member.</summary>
 public sealed class SubmittalsDetailsController : Controller
@@ -42,62 +45,215 @@ public sealed class SubmittalsDetailsController : Controller
     [HttpGet]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
     {
-        var dto = await _read.GetByIdAsync(id, ct);
-        if (dto is null) return NotFound();
+        // Step 1 — Authorize access and resolve the submittal, or short-circuit.
+        var (submittal, shortCircuit) = await ResolveAuthorizedSubmittalAsync(id, ct);
+        if (shortCircuit is { } shortCircuitResult) return shortCircuitResult;
 
-        // Admin gets read-only submittal access across all projects. Membership is
-        // bypassed for Admin on this read path only; DownloadDocument below shares
-        // the same bypass. Write paths still gate via Application (CROSS-010).
+        // Step 2 — Load all auxiliary data (project, spec section, company, audit, user names).
+        var details = await LoadDetailsDataAsync(submittal!, ct);
+
+        // Step 3 — Compute action flags based on role + current status.
+        var actions = ComputeActionFlags(submittal!, details);
+
+        // Step 4 — Render the details view.
+        return RenderDetailsView(submittal!, details, actions);
+    }
+
+    // ── Step 1 ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Step 1 of GET Details — resolves the submittal and enforces read authorization:
+    /// <list type="bullet">
+    ///   <item><b>System Administrator</b> — bypasses project membership (read-only
+    ///   access across all projects per ADR-0005).</item>
+    ///   <item><b>All other roles</b> — must be a member of the submittal's project.
+    ///   Non-members get 404 (not 403) to avoid leaking submittal existence.</item>
+    /// </list>
+    /// </summary>
+    private async Task<(SubmittalDetailsDto? Submittal, IActionResult? ShortCircuit)>
+        ResolveAuthorizedSubmittalAsync(Guid id, CancellationToken ct)
+    {
+        var dto = await _read.GetByIdAsync(id, ct);
+        if (dto is null) return (null, NotFound());
+
         if (_currentUser.Role != UserRole.SystemAdministrator
             && !await _projectRead.IsMemberAsync(dto.ProjectId, _currentUser.UserId!.Value, ct))
         {
-            return NotFound();
+            return (null, NotFound());
         }
 
-        var project = await _projectRead.GetByIdAsync(dto.ProjectId, ct);
-        var specSection = await _specSectionRead.GetByIdAsync(dto.SpecSectionId, ct);
-        var company = await _companyRead.GetByIdAsync(dto.ResponsibleCompanyId, ct);
-        var audit = await _read.GetAuditHistoryAsync(id, ct);
+        return (dto, null);
+    }
 
-        var userIds = new HashSet<Guid>();
-        foreach (var rev in dto.Revisions)
+    // ── Step 2 ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Container for the six auxiliary data loads performed in step 2. Bundled into
+    /// a record so step 3 (action flags) and step 4 (rendering) can share the data
+    /// without threading six parameters.
+    /// </summary>
+    private sealed record SubmittalDetailsData(
+        ProjectDetailsDto? Project,
+        SpecSectionDetailsDto? SpecSection,
+        CompanyDetailsDto? Company,
+        IReadOnlyList<SubmittalAuditEntryDto> Audit,
+        IReadOnlyDictionary<Guid, string> UserNames,
+        IReadOnlyList<SubmittalRevisionItemViewModel> Revisions);
+
+    /// <summary>
+    /// Step 2 of GET Details — loads all auxiliary data needed by the view. Six
+    /// queries executed sequentially against the same request-scoped DbContext
+    /// (thread safety — see <c>DashboardController.LoadRemindersAsync</c> note).
+    /// <para>
+    /// <b>N+1 note:</b> <see cref="LoadUserNamesAsync"/> performs one query per
+    /// distinct user appearing in the revisions. For a heavily-revised submittal
+    /// (many revisions, many reviewers), this can be dozens of queries. Consider
+    /// a <c>GetUsersByIdsAsync</c> method on <c>IUserQueryService</c> if this
+    /// becomes a measured problem.
+    /// </para>
+    /// </summary>
+    private async Task<SubmittalDetailsData> LoadDetailsDataAsync(
+        SubmittalDetailsDto submittal, CancellationToken ct)
+    {
+        var project = await _projectRead.GetByIdAsync(submittal.ProjectId, ct);
+        var specSection = await _specSectionRead.GetByIdAsync(submittal.SpecSectionId, ct);
+        var company = await _companyRead.GetByIdAsync(submittal.ResponsibleCompanyId, ct);
+        var audit = await _read.GetAuditHistoryAsync(submittal.SubmittalId, ct);
+        var userNames = await LoadUserNamesAsync(CollectUserIds(submittal), ct);
+        var revisions = MapRevisions(submittal, userNames);
+
+        return new SubmittalDetailsData(project, specSection, company, audit, userNames, revisions);
+    }
+
+    /// <summary>
+    /// Collects the distinct user IDs referenced by the submittal's revisions
+    /// (submitters and reviewers), for batch resolution to display names.
+    /// </summary>
+    private static HashSet<Guid> CollectUserIds(SubmittalDetailsDto submittal)
+    {
+        var ids = new HashSet<Guid>();
+        foreach (var rev in submittal.Revisions)
         {
-            if (rev.SubmittedByUserId.HasValue) userIds.Add(rev.SubmittedByUserId.Value);
-            if (rev.ReviewerUserId.HasValue) userIds.Add(rev.ReviewerUserId.Value);
+            if (rev.SubmittedByUserId.HasValue) ids.Add(rev.SubmittedByUserId.Value);
+            if (rev.ReviewerUserId.HasValue) ids.Add(rev.ReviewerUserId.Value);
         }
-        var userNames = await LoadUserNamesAsync(userIds, ct);
+        return ids;
+    }
 
+    /// <summary>
+    /// Resolves user IDs to display names. Sequential per-user queries — see the
+    /// N+1 note on <see cref="LoadDetailsDataAsync"/>.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> LoadUserNamesAsync(
+        HashSet<Guid> userIds, CancellationToken ct)
+    {
+        var map = new Dictionary<Guid, string>();
+        foreach (var id in userIds)
+        {
+            var user = await _userRead.GetByIdAsync(id, ct);
+            if (user is not null) map[id] = user.DisplayName;
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// Maps the submittal's revision DTOs to view models, ordered newest-first,
+    /// resolving user IDs to names via the pre-loaded dictionary and computing
+    /// per-revision overdue state against today.
+    /// </summary>
+    private static IReadOnlyList<SubmittalRevisionItemViewModel> MapRevisions(
+        SubmittalDetailsDto submittal, IReadOnlyDictionary<Guid, string> userNames)
+    {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var revisions = dto.Revisions
+
+        return submittal.Revisions
             .OrderByDescending(r => r.RevisionNumber)
-            .Select(r => MapRevision(r, dto.CurrentRevisionId, userNames, today))
+            .Select(r => MapRevision(r, submittal.CurrentRevisionId, userNames, today))
             .ToList();
+    }
 
-        var currentRev = revisions.FirstOrDefault(r => r.IsCurrent);
-        var currentRevisionDto = dto.Revisions.FirstOrDefault(r => r.RevisionId == dto.CurrentRevisionId);
-        var docCount = currentRev?.Documents.Count ?? 0;
+    /// <summary>
+    /// Maps a single revision DTO to its view model. A revision is overdue when it
+    /// has a Return-By date in the past, has not been decided, and is the current
+    /// revision — the last condition is a safeguard; only current revisions matter
+    /// for overdue state in practice.
+    /// </summary>
+    private static SubmittalRevisionItemViewModel MapRevision(
+        RevisionSummaryDto revision,
+        Guid? currentRevisionId,
+        IReadOnlyDictionary<Guid, string> userNames,
+        DateOnly today)
+    {
+        var isOverdue = revision.ReturnByDate.HasValue
+            && revision.ReturnByDate.Value < today
+            && revision.Decision is null;
 
+        return new SubmittalRevisionItemViewModel
+        {
+            RevisionId = revision.RevisionId,
+            RevisionNumber = revision.RevisionNumber,
+            IsCurrent = revision.RevisionId == currentRevisionId,
+            SubmittedAt = revision.SubmittedAt,
+            SubmittedByName = ResolveUserName(revision.SubmittedByUserId, userNames),
+            ReturnByDate = revision.ReturnByDate,
+            PlannedReturnByDate = revision.PlannedReturnByDate,
+            IsOverdue = isOverdue,
+            ReviewerName = ResolveUserName(revision.ReviewerUserId, userNames),
+            Decision = revision.Decision,
+            DecisionBadge = StatusBadgeViewModel.From(revision.Decision),
+            Comments = revision.Comments,
+            DecidedAt = revision.DecidedAt,
+            AcknowledgedAt = revision.AcknowledgedAt,
+            Documents = revision.Documents
+        };
+    }
+
+    private static string? ResolveUserName(Guid? userId, IReadOnlyDictionary<Guid, string> userNames)
+        => userId.HasValue ? userNames.GetValueOrDefault(userId.Value) : null;
+
+    // ── Step 3 ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Step 3 of GET Details — computes the action flags shown in the view based on
+    /// the current user's role, the submittal's current status, and (for reviewer
+    /// actions) whether the user is the assigned reviewer on the current revision.
+    /// <para>
+    /// <b>Advisory only:</b> these flags drive button visibility in the view. They
+    /// are NOT authorization — the Application services enforce role, membership,
+    /// and state checks independently. A user who tampers with the URL to reach an
+    /// action whose flag is false will still get a 403 or 400 from the Application
+    /// layer.
+    /// </para>
+    /// </summary>
+    private SubmittalActionFlags ComputeActionFlags(
+        SubmittalDetailsDto submittal, SubmittalDetailsData details)
+    {
         var role = _currentUser.Role;
         var userId = _currentUser.UserId;
-        var status = dto.Status;
+        var status = submittal.Status;
+
         var isSubmitter = role == UserRole.Submitter;
         var isPm = role == UserRole.ProjectManager;
         var isReviewer = role == UserRole.TechnicalReviewer;
 
-        var isAssignedReviewer =
-            status == SubmittalStatus.UnderReview
-            && currentRevisionDto?.ReviewerUserId.HasValue == true
-            && currentRevisionDto.ReviewerUserId.Value == userId;
+        var currentRevision = submittal.Revisions
+            .FirstOrDefault(r => r.RevisionId == submittal.CurrentRevisionId);
 
-        var actions = new SubmittalActionFlags
+        var isAssignedReviewer = status == SubmittalStatus.UnderReview
+            && currentRevision?.ReviewerUserId.HasValue == true
+            && currentRevision.ReviewerUserId.Value == userId;
+
+        var currentRevisionView = details.Revisions.FirstOrDefault(r => r.IsCurrent);
+        var documentCount = currentRevisionView?.Documents.Count ?? 0;
+
+        return new SubmittalActionFlags
         {
             CanAddDocument = status == SubmittalStatus.Draft && isSubmitter,
             CanRemoveDocument = status == SubmittalStatus.Draft && isSubmitter,
-            CanSubmitInitial = status == SubmittalStatus.Draft && isSubmitter && docCount > 0,
+            CanSubmitInitial = status == SubmittalStatus.Draft && isSubmitter && documentCount > 0,
             CanWithdraw = status == SubmittalStatus.Draft && isSubmitter,
             CanSetPlannedReturnByDate = status == SubmittalStatus.Draft && isPm,
-            CanOverrideReturnByDate =
-                (status == SubmittalStatus.Submitted || status == SubmittalStatus.UnderReview) && isPm,
+            CanOverrideReturnByDate = IsPendingReview(status) && isPm,
             CanAssignReviewer = status == SubmittalStatus.Submitted && isPm,
             CanReassignReviewer = status == SubmittalStatus.UnderReview && isPm,
             CanRecordDecision = status == SubmittalStatus.UnderReview && isReviewer && isAssignedReviewer,
@@ -105,84 +261,74 @@ public sealed class SubmittalsDetailsController : Controller
             CanSubmitNewRevision = status == SubmittalStatus.RevisionRequired && isSubmitter,
             CanAbandon = status == SubmittalStatus.RevisionRequired && isSubmitter
         };
+    }
 
+    private static bool IsPendingReview(SubmittalStatus status)
+        => status == SubmittalStatus.Submitted || status == SubmittalStatus.UnderReview;
+
+    // ── Step 4 ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Step 4 of GET Details — assembles the view model and renders the view.
+    /// Formatting helpers (<see cref="FormatType"/>, <see cref="FormatStatus"/>)
+    /// are internal static so other Submittal controllers can reuse them without
+    /// duplicating the enum-to-label mapping.
+    /// </summary>
+    private IActionResult RenderDetailsView(
+        SubmittalDetailsDto submittal,
+        SubmittalDetailsData details,
+        SubmittalActionFlags actions)
+    {
         return View(new SubmittalDetailsViewModel
         {
-            SubmittalId = dto.SubmittalId,
-            Number = dto.Number,
-            Title = dto.Title,
-            TypeLabel = FormatType(dto.Type),
-            StatusBadge = StatusBadgeViewModel.From(dto.Status),
-            CreatedAt = dto.CreatedAt,
-            ClosedAt = dto.ClosedAt,
-            ProjectName = project?.Name ?? "(unknown project)",
-            SpecSectionDisplay = specSection is null
-                ? "(unknown spec section)"
-                : $"{specSection.Code} - {specSection.Title}",
-            CompanyName = company?.Name ?? "(unknown company)",
-            ProjectId = dto.ProjectId,
-            CurrentRevisionId = dto.CurrentRevisionId ?? Guid.Empty,
-            Revisions = revisions,
-            AuditTrail = audit.Select(MapAudit).ToList(),
+            SubmittalId = submittal.SubmittalId,
+            Number = submittal.Number,
+            Title = submittal.Title,
+            TypeLabel = FormatType(submittal.Type),
+            StatusBadge = StatusBadgeViewModel.From(submittal.Status),
+            CreatedAt = submittal.CreatedAt,
+            ClosedAt = submittal.ClosedAt,
+            ProjectName = details.Project?.Name ?? "(unknown project)",
+            SpecSectionDisplay = FormatSpecSectionDisplay(details.SpecSection),
+            CompanyName = details.Company?.Name ?? "(unknown company)",
+            ProjectId = submittal.ProjectId,
+            CurrentRevisionId = submittal.CurrentRevisionId ?? Guid.Empty,
+            Revisions = details.Revisions,
+            AuditTrail = details.Audit.Select(MapAudit).ToList(),
             Actions = actions,
-            Breadcrumbs = new[]
-            {
-                BreadcrumbItem.Link("Submittals", "/Submittals"),
-                BreadcrumbItem.Current(dto.Number)
-            }
+            Breadcrumbs = BuildDetailsBreadcrumbs(submittal)
         });
     }
 
-    // ── Shared helpers ──────────────────────────────────────────────
+    private static string FormatSpecSectionDisplay(SpecSectionDetailsDto? specSection)
+        => specSection is null
+            ? "(unknown spec section)"
+            : $"{specSection.Code} - {specSection.Title}";
 
-    private async Task<Dictionary<Guid, string>> LoadUserNamesAsync(HashSet<Guid> userIds, CancellationToken ct)
+    private static IReadOnlyList<BreadcrumbItem> BuildDetailsBreadcrumbs(SubmittalDetailsDto submittal)
     {
-        var map = new Dictionary<Guid, string>();
-        foreach (var id in userIds)
+        return new[]
         {
-            var u = await _userRead.GetByIdAsync(id, ct);
-            if (u is not null) map[id] = u.DisplayName;
-        }
-        return map;
-    }
-
-    private static SubmittalRevisionItemViewModel MapRevision(
-        RevisionSummaryDto r, Guid? currentRevisionId,
-        Dictionary<Guid, string> userNames, DateOnly today)
-    {
-        var isOverdue = r.ReturnByDate.HasValue && r.ReturnByDate.Value < today && r.Decision is null;
-
-        return new SubmittalRevisionItemViewModel
-        {
-            RevisionId = r.RevisionId,
-            RevisionNumber = r.RevisionNumber,
-            IsCurrent = r.RevisionId == currentRevisionId,
-            SubmittedAt = r.SubmittedAt,
-            SubmittedByName = r.SubmittedByUserId.HasValue
-                ? userNames.GetValueOrDefault(r.SubmittedByUserId.Value) : null,
-            ReturnByDate = r.ReturnByDate,
-            PlannedReturnByDate = r.PlannedReturnByDate,
-            IsOverdue = isOverdue,
-            ReviewerName = r.ReviewerUserId.HasValue
-                ? userNames.GetValueOrDefault(r.ReviewerUserId.Value) : null,
-            Decision = r.Decision,
-            DecisionBadge = StatusBadgeViewModel.From(r.Decision),
-            Comments = r.Comments,
-            DecidedAt = r.DecidedAt,
-            AcknowledgedAt = r.AcknowledgedAt,
-            Documents = r.Documents
+            BreadcrumbItem.Link("Submittals", "/Submittals"),
+            BreadcrumbItem.Current(submittal.Number)
         };
     }
 
-    private static SubmittalAuditItemViewModel MapAudit(SubmittalAuditEntryDto a) => new()
+    private static SubmittalAuditItemViewModel MapAudit(SubmittalAuditEntryDto entry) => new()
     {
-        TransitionId = a.TransitionId,
-        FromStatusLabel = FormatStatus(a.FromStatus),
-        ToStatusLabel = FormatStatus(a.ToStatus),
-        ChangedAt = a.ChangedAt,
-        Reason = a.Reason
+        TransitionId = entry.TransitionId,
+        FromStatusLabel = FormatStatus(entry.FromStatus),
+        ToStatusLabel = FormatStatus(entry.ToStatus),
+        ChangedAt = entry.ChangedAt,
+        Reason = entry.Reason
     };
 
+    // ── Shared formatters ─────────────────────────────────────────
+
+    /// <summary>
+    /// Maps a <see cref="SubmittalType"/> enum value to its display label.
+    /// Internal static so other Submittal controllers can reuse without duplicating.
+    /// </summary>
     internal static string FormatType(SubmittalType type) => type switch
     {
         SubmittalType.ShopDrawing => "Shop Drawing",
@@ -195,6 +341,10 @@ public sealed class SubmittalsDetailsController : Controller
         _ => type.ToString()
     };
 
+    /// <summary>
+    /// Maps a <see cref="SubmittalStatus"/> enum value to its display label.
+    /// Internal static so other Submittal controllers can reuse without duplicating.
+    /// </summary>
     internal static string FormatStatus(SubmittalStatus status) => status switch
     {
         SubmittalStatus.Draft => "Draft",

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace SubmittalTracker.Web.Features.Submittals.Document.ViewModels;
+namespace SubmittalTracker.Web.Features.Submittals.Create.ViewModels;
 
 public sealed class SubmittalDocumentUploadViewModel
 {
