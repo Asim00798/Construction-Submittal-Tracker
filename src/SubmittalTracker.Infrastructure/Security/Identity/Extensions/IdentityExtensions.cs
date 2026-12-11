@@ -36,7 +36,8 @@ public static class IdentityExtensions
                 options.SignIn.RequireConfirmedPhoneNumber = false;
             })
             .AddEntityFrameworkStores<SubmittalTrackerDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddClaimsPrincipalFactory<BusinessRoleClaimsPrincipalFactory>();
 
         // Application contracts implemented by Infrastructure
         services.AddScoped<ICurrentUserService, CurrentUserService>();

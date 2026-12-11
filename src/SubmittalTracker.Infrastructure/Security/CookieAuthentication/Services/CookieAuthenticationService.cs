@@ -6,8 +6,6 @@ using SubmittalTracker.Domain.Users.Entities;
 using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Infrastructure.Persistence.Context;
 using SubmittalTracker.Infrastructure.Security.Identity.Entities;
-using SubmittalTracker.Infrastructure.Security.Identity.Services;
-using System.Security.Claims;
 
 namespace SubmittalTracker.Infrastructure.Security.CookieAuthentication.Services;
 
@@ -55,11 +53,12 @@ public sealed class CookieAuthenticationService : IUserSessionManager
         if (businessUser is null)
             return SignInResult.NotAllowed;
 
-        // 4. Issue the authentication cookie with business claims.
-        await _signInManager.SignInWithClaimsAsync(
-            appUser,
-            rememberMe,
-            BuildBusinessClaims(businessUser));
+        // 4. Issue the authentication cookie. Claims — including BusinessRole —
+        //    are produced by BusinessRoleClaimsPrincipalFactory, the single factory
+        //    that also handles RefreshSignInAsync and security-stamp validation.
+        //    Building claims explicitly here would duplicate what the factory already
+        //    does and reintroduce the "role missing after password change" class of bug.
+        await _signInManager.SignInAsync(appUser, rememberMe);
 
         // 5. Log successful authentication.
         _logger.LogInformation(
@@ -160,24 +159,6 @@ public sealed class CookieAuthenticationService : IUserSessionManager
         }
 
         return businessUser;
-    }
-
-    /// <summary>
-    /// Builds the claim set written into the authentication cookie:
-    /// <see cref="ClaimTypes.NameIdentifier"/>, <see cref="ClaimTypes.Email"/>, and
-    /// <see cref="CurrentUserService.BusinessRoleClaimType"/>. The role claim type
-    /// is read by <see cref="CurrentUserService"/> on every request — the shared
-    /// constant prevents a rename in one place from silently breaking authorization
-    /// in the other.
-    /// </summary>
-    private static IEnumerable<Claim> BuildBusinessClaims(User businessUser)
-    {
-        return new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, businessUser.Id.ToString()),
-            new(ClaimTypes.Email, businessUser.Email.Value),
-            new(CurrentUserService.BusinessRoleClaimType, businessUser.Role.ToString())
-        };
     }
 
     /// <summary>
