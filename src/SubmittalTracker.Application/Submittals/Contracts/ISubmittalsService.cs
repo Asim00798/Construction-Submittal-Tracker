@@ -12,7 +12,7 @@ public interface ISubmittalsService
 
     // Write — submission
     Task<SubmitRevisionResult> SubmitInitialRevisionAsync(Guid submittalId, CancellationToken ct = default);
-    Task<SubmitRevisionResult> SubmitNewRevisionAsync(Guid submittalId, IReadOnlyList<DocumentUpload> documents, CancellationToken ct = default);
+    Task<SubmitRevisionResult> SubmitNewRevisionAsync(Guid submittalId, IReadOnlyList<FileUpload> documents, CancellationToken ct = default);
 
     // Write — review workflow
     Task AssignReviewerAsync(Guid submittalId, Guid reviewerUserId, CancellationToken ct = default);

@@ -43,7 +43,7 @@ public sealed partial class SubmittalsService
     }
 
     public async Task<SubmitRevisionResult> SubmitNewRevisionAsync(
-        Guid submittalId, IReadOnlyList<DocumentUpload> documents, CancellationToken ct = default)
+        Guid submittalId, IReadOnlyList<FileUpload> documents, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(documents);
         EnsureInRole(UserRole.Submitter);
@@ -86,7 +86,7 @@ public sealed partial class SubmittalsService
 
     // ── Submission helpers ──────────────────────────────────────────
 
-    private static void EnsureDocumentListIsNotEmpty(IReadOnlyList<DocumentUpload> documents)
+    private static void EnsureDocumentListIsNotEmpty(IReadOnlyList<FileUpload> documents)
     {
         if (documents.Count == 0)
             throw new InvariantViolationException(
@@ -94,7 +94,7 @@ public sealed partial class SubmittalsService
     }
 
     private async Task ValidateAllUploadsAsync(
-        IReadOnlyList<DocumentUpload> documents, CancellationToken ct)
+        IReadOnlyList<FileUpload> documents, CancellationToken ct)
     {
         foreach (var upload in documents)
         {
