@@ -15,15 +15,15 @@
         @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
     </div>
     <div>
-        <a asp-action="Edit" asp-route-id="@Model.CompanyId" class="btn btn-outline-secondary">Edit</a>
+        <a asp-controller="CompaniesEdit" asp-action="Edit" asp-route-id="@Model.CompanyId" class="btn btn-outline-secondary">Edit</a>
 
         @if (Model.IsActive)
         {
-            <a asp-action="Archive" asp-route-id="@Model.CompanyId" class="btn btn-outline-warning">Archive</a>
+            <a asp-controller="CompaniesArchive" asp-action="Archive" asp-route-id="@Model.CompanyId" class="btn btn-outline-warning">Archive</a>
         }
         else
         {
-            <form asp-action="Reactivate" asp-route-id="@Model.CompanyId" method="post" class="d-inline">
+            <form asp-controller="CompaniesArchive" asp-action="Reactivate" asp-route-id="@Model.CompanyId" method="post" class="d-inline">
                 <button type="submit" class="btn btn-outline-success">Reactivate</button>
             </form>
         }
@@ -37,16 +37,16 @@
             <dd class="col-sm-9">@Model.TypeLabel</dd>
 
             <dt class="col-sm-3">Contact name</dt>
-            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactName) ? "—" : Model.ContactName)</dd>
+            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactName) ? " " : Model.ContactName)</dd>
 
             <dt class="col-sm-3">Contact phone</dt>
-            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactPhone) ? "—" : Model.ContactPhone)</dd>
+            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactPhone) ? " " : Model.ContactPhone)</dd>
 
             <dt class="col-sm-3">Contact email</dt>
-            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactEmail) ? "—" : Model.ContactEmail)</dd>
+            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.ContactEmail) ? " " : Model.ContactEmail)</dd>
 
             <dt class="col-sm-3">Notes</dt>
-            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.Notes) ? "—" : Model.Notes)</dd>
+            <dd class="col-sm-9">@(string.IsNullOrEmpty(Model.Notes) ? " " : Model.Notes)</dd>
 
             <dt class="col-sm-3">Created</dt>
             <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
@@ -55,5 +55,5 @@
 </div>
 
 <div class="mt-3">
-    <a asp-action="Index" class="btn btn-link">Back to list</a>
+    <a asp-controller="CompaniesList" asp-action="Index" class="btn btn-link">Back to list</a>
 </div>

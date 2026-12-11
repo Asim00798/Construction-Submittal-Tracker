@@ -33,13 +33,13 @@
 {
     <form asp-action="Archive" asp-route-id="@Model.ProjectId" method="post">
         <button type="submit" class="btn btn-warning">Archive</button>
-        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
+        <a asp-controller="ProjectsDetails" asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
     </form>
 }
 else
 {
     <form asp-action="Reactivate" asp-route-id="@Model.ProjectId" method="post">
         <button type="submit" class="btn btn-success">Reactivate</button>
-        <a asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
+        <a asp-controller="ProjectsDetails" asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-link">Cancel</a>
     </form>
 }

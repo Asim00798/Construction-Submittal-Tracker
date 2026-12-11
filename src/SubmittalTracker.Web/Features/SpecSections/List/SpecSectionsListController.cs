@@ -9,7 +9,7 @@ using SubmittalTracker.Web.Shared.ViewModels.Pagination;
 
 namespace SubmittalTracker.Web.Features.SpecSections.List;
 
-[Authorize(Policy = "PM")]
+[Authorize(Policy = "Admin")]
 public sealed class SpecSectionsListController : Controller
 {
     private const int PageSize = 20;

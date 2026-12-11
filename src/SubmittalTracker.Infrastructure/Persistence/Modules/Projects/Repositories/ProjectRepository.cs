@@ -12,7 +12,13 @@ public sealed class ProjectRepository : IProjectRepository
 
     public async Task<Project?> GetByIdAsync(Guid projectId, CancellationToken ct = default)
     {
+        // Split query: two collection navigations (SpecSections, Memberships) loaded
+        // via Include would otherwise produce a Cartesian product (N × M rows per
+        // project) and trigger EF's MultipleCollectionIncludeWarning. AsSplitQuery
+        // issues one query per collection instead. Same pattern as
+        // SubmittalRepository.GetByIdAsync.
         return await _context.Projects
+            .AsSplitQuery()
             .Include(p => p.SpecSections)
             .Include(p => p.Memberships)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct);

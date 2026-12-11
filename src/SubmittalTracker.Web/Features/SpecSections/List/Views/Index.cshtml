@@ -7,7 +7,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Spec sections</h1>
-    <a asp-action="Create" class="btn btn-primary">Create Spec Section</a>
+    <a asp-controller="SpecSectionsCreate" asp-action="Create" class="btn btn-primary">Create Spec Section</a>
 </div>
 
 <form method="get" asp-action="Index" class="row g-2 mb-3">
@@ -49,8 +49,8 @@ else
                     <td>@item.Title</td>
                     <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
                     <td class="text-end">
-                        <a asp-action="Details" asp-route-id="@item.SpecSectionId" class="btn btn-sm btn-outline-primary">Details</a>
-                        <a asp-action="Rename" asp-route-id="@item.SpecSectionId" class="btn btn-sm btn-outline-secondary">Rename</a>
+                        <a asp-controller="SpecSectionsDetails" asp-action="Details" asp-route-id="@item.SpecSectionId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-controller="SpecSectionsRename" asp-action="Rename" asp-route-id="@item.SpecSectionId" class="btn btn-sm btn-outline-secondary">Rename</a>
                     </td>
                 </tr>
             }

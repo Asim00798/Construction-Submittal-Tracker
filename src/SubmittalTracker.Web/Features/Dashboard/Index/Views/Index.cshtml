@@ -22,7 +22,7 @@
             {
                 Label = "Draft",
                 Count = Model.DraftCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "Draft"
                 })
@@ -32,7 +32,7 @@
                 {
                 Label = "Revision required",
                 Count = Model.RevisionRequiredCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "RevisionRequired"
                 })
@@ -42,7 +42,7 @@
                 {
                 Label = "Awaiting acknowledgement",
                 Count = Model.AwaitingAcknowledgementCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "AwaitingAcknowledgement"
                 })
@@ -79,7 +79,7 @@
             {
                 Label = "Awaiting reviewer assignment",
                 Count = Model.AwaitingReviewerAssignmentCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "Submitted"
                 })
@@ -89,7 +89,7 @@
                 {
                 Label = "Under review",
                 Count = Model.UnderReviewInMyProjectsCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "UnderReview"
                 })
@@ -99,7 +99,7 @@
                 {
                 Label = "Overdue in my projects",
                 Count = Model.OverdueInMyProjectsCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 Overdue = true
                 })
@@ -136,7 +136,7 @@
             {
                 Label = "Assigned to me",
                 Count = Model.AssignedToMeCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 StatusFilter = "UnderReview",
                 ReviewerUserId = Model.CurrentUserId
@@ -147,7 +147,7 @@
                 {
                 Label = "Overdue reviews",
                 Count = Model.OverdueAssignedToMeCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 Overdue = true,
                 ReviewerUserId = Model.CurrentUserId
@@ -185,7 +185,7 @@
             {
                 Label = "Users",
                 Count = Model.TotalUsersCount,
-                Controller = "Users",
+                Controller = "UsersList",
                 Action = "Index"
                 })
     </div>
@@ -194,7 +194,7 @@
                 {
                 Label = "Active projects",
                 Count = Model.TotalActiveProjectsCount,
-                Controller = "Projects",
+                Controller = "ProjectsList",
                 Action = "Index"
                 })
     </div>
@@ -203,7 +203,7 @@
                 {
                 Label = "Active submittals",
                 Count = Model.TotalActiveSubmittalsCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 NonTerminalOnly = true
                 })
@@ -213,7 +213,7 @@
                 {
                 Label = "System-wide overdue",
                 Count = Model.TotalSystemOverdueCount,
-                Controller = "Submittals",
+                Controller = "SubmittalsList",
                 Action = "Index",
                 Overdue = true
                 })

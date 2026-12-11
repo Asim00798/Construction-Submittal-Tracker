@@ -18,12 +18,12 @@
     <div>
         @if (Model.IsActive)
         {
-            <a asp-action="ResetPassword" asp-route-id="@Model.UserId" class="btn btn-outline-secondary">Reset password</a>
-            <a asp-action="Deactivate" asp-route-id="@Model.UserId" class="btn btn-outline-danger">Deactivate</a>
+            <a asp-controller="UsersResetPassword" asp-action="ResetPassword" asp-route-id="@Model.UserId" class="btn btn-outline-secondary">Reset password</a>
+            <a asp-controller="UsersDeactivate" asp-action="Deactivate" asp-route-id="@Model.UserId" class="btn btn-outline-danger">Deactivate</a>
         }
         else
         {
-            <form asp-action="Reactivate" asp-route-id="@Model.UserId" method="post" class="d-inline">
+            <form asp-controller="UsersDeactivate" asp-action="Reactivate" asp-route-id="@Model.UserId" method="post" class="d-inline">
                 <button type="submit" class="btn btn-outline-success">Reactivate</button>
             </form>
         }
@@ -57,5 +57,5 @@
 </p>
 
 <div class="mt-3">
-    <a asp-action="Index" class="btn btn-link">Back to list</a>
+    <a asp-controller="UsersList" asp-action="Index" class="btn btn-link">Back to list</a>
 </div>

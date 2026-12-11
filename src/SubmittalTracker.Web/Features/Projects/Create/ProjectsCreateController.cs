@@ -6,6 +6,7 @@ using SubmittalTracker.Web.Features.Projects.Create.ViewModels;
 
 namespace SubmittalTracker.Web.Features.Projects.Create;
 
+[Authorize(Policy = "PM")]
 public sealed class ProjectsCreateController : Controller
 {
     private readonly IProjectsService _write;
@@ -25,7 +26,6 @@ public sealed class ProjectsCreateController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Policy = "PM")]
     public async Task<IActionResult> Create(ProjectCreateViewModel model, CancellationToken ct)
     {
         // Step 1 — Reject invalid input.

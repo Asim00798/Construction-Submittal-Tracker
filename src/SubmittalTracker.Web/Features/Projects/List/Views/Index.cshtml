@@ -8,7 +8,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Projects</h1>
-    <a asp-action="Create" class="btn btn-primary">Create Project</a>
+    <a asp-controller="ProjectsCreate" asp-action="Create" class="btn btn-primary">Create Project</a>
 </div>
 
 <form method="get" asp-action="Index" class="row g-2 mb-3">
@@ -52,7 +52,7 @@ else
                     <td>@item.DefaultReviewPeriodDays days</td>
                     <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
                     <td class="text-end">
-                        <a asp-action="Details" asp-route-id="@item.ProjectId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-controller="ProjectsDetails" asp-action="Details" asp-route-id="@item.ProjectId" class="btn btn-sm btn-outline-primary">Details</a>
                     </td>
                 </tr>
             }

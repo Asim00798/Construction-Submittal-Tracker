@@ -1,6 +1,5 @@
-@using SubmittalTracker.Web.Features.Companies
-@using SubmittalTracker.Web.Features.Companies.Edit
 @using SubmittalTracker.Web.Features.Companies.Edit.ViewModels
+
 @model CompanyEditViewModel
 @{
     ViewData["Title"] = $"Edit {Model.Name}";
@@ -46,7 +45,7 @@
     </div>
 
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Details" asp-route-id="@Model.CompanyId" class="btn btn-link">Cancel</a>
+    <a asp-controller="CompaniesDetails" asp-action="Details" asp-route-id="@Model.CompanyId" class="btn btn-link">Cancel</a>
 </form>
 
 @section Scripts {

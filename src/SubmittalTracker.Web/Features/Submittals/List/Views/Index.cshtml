@@ -12,7 +12,7 @@
     <h1>Submittals</h1>
     @if (isSubmitter)
     {
-        <a asp-controller="SubmittalSubmitter" asp-action="Create" class="btn btn-primary">Create Submittal</a>
+        <a asp-controller="SubmittalCreate" asp-action="Create" class="btn btn-primary">Create Submittal</a>
     }
 </div>
 
@@ -85,7 +85,7 @@ else
                     </td>
                     <td class="text-muted small">@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
                     <td class="text-end">
-                        <a asp-controller="Submittals" asp-action="Details" asp-route-id="@item.SubmittalId" class="btn btn-sm btn-outline-primary">Details</a>
+                        <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@item.SubmittalId" class="btn btn-sm btn-outline-primary">Details</a>
                     </td>
                 </tr>
             }

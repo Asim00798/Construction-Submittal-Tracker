@@ -11,49 +11,32 @@ public sealed class HomeErrorController : Controller
     /// Re-execution target for <c>UseStatusCodePagesWithReExecute</c>. Renders the
     /// 403 view for authorization failures; the 404 view for everything else.
     /// <para>
-    /// <b>Route fix:</b> the class was split from the original <c>HomeController</c>
-    /// during the feature-folder migration, but the middleware path stayed
-    /// <c>/Home/Status</c>. Under conventional routing that path resolved to
-    /// <c>HomeController.Status</c> (no longer exists) and re-execution silently
-    /// 404'd. The <c>[Route]</c> attribute below maps the action back to the path
-    /// the middleware targets so the custom error page renders again.
+    /// <b>Route:</b> absolute path with tilde (<c>~/</c>) so the endpoint is
+    /// registered independently of any controller-level route prefix. This is
+    /// the route <c>UseStatusCodePagesWithReExecute("/Home/Status", ...)</c> and
+    /// <c>AccessDeniedPath = "/home/status?code=403"</c> both target.
     /// </para>
     /// </summary>
-    [Route("home/status")]
+    [HttpGet("~/home/status")]
     [AllowAnonymous]
-    [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Status(int code)
     {
-        // Step 1 — Preserve the original status code on the re-executed response.
         ApplyResponseStatusCode(code);
-
-        // Step 2 — Render the error view appropriate for this status code.
         return RenderStatusCodeView(code);
     }
 
     /// <summary>
     /// Re-execution target for <see cref="Middleware.GlobalExceptionMiddleware"/>.
     /// Renders the error view with the exception context published by the middleware.
-    /// <para>
-    /// <b>Route fix:</b> same as <see cref="Status"/> — mapped to <c>/home/error</c>
-    /// so <c>GlobalExceptionMiddleware.ErrorPath</c> resolves correctly after the
-    /// controller split.
-    /// </para>
     /// </summary>
-    [Route("home/error")]
+    [HttpGet("~/home/error")]
     [AllowAnonymous]
-    [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Error()
     {
-        // Step 1 — Extract the exception context published by the middleware.
         var (statusCode, showDetail, correlationId, exception) = ExtractErrorContext();
-
-        // Step 2 — Build the error view model.
         var model = BuildErrorViewModel(statusCode, showDetail, correlationId, exception);
-
-        // Step 3 — Render the error view.
         return RenderErrorView(model);
     }
 

@@ -31,6 +31,8 @@ public static class ApplicationBuilderExtensions
         app.UseMiddleware<UserContextEnrichmentMiddleware>();
         app.UseAuthorization();
 
+        app.MapControllers();
+
         app.MapControllerRoute(
             name: "default",
             pattern: "{controller=Home}/{action=Index}/{id?}");
