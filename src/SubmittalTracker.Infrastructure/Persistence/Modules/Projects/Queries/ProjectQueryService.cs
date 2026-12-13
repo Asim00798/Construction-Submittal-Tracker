@@ -48,6 +48,7 @@ public sealed class ProjectQueryService : IProjectQueryService
     {
         return await _context.Projects
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(p => p.Id == projectId)
             .Select(p => new ProjectDetailsDto
             {

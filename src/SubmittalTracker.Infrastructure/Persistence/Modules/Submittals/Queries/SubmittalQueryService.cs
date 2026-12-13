@@ -101,6 +101,7 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
     {
         return await _context.Submittals
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(s => s.Id == submittalId)
             .Select(s => new SubmittalDetailsDto
             {
@@ -112,7 +113,17 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
                 ProjectId = s.ProjectId,
                 SpecSectionId = s.SpecSectionId,
                 ResponsibleCompanyId = s.ResponsibleCompanyId,
-                CurrentRevisionId = s.CurrentRevisionId,
+
+                // Effective current revision: the persisted FK is null for initial revisions
+                // (Data Model EX-01 leaves it null until the Application layer sets it after
+                // SaveChanges, which it currently doesn't). Project the fallback — highest-
+                // numbered revision — so any consumer of this DTO gets a non-null value.
+                CurrentRevisionId = s.CurrentRevisionId
+                    ?? s.Revisions
+                        .OrderByDescending(r => r.RevisionNumber)
+                        .Select(r => (Guid?)r.Id)
+                        .FirstOrDefault(),
+
                 CreatedAt = s.CreatedAt,
                 ClosedAt = s.ClosedAt,
                 Revisions = s.Revisions
@@ -126,19 +137,12 @@ public sealed class SubmittalQueryService : ISubmittalQueryService
                         ReturnByDate = r.ReturnByDate,
                         PlannedReturnByDate = r.PlannedReturnByDate,
                         DocumentCount = r.Documents.Count,
-                        // Documents exposed as (DocumentId, FileId, UploadedAt) tuples so the
-                        // Details view can render Download links (DocumentId + FileId) and
-                        // Remove forms (DocumentId) without a separate DTO type.
-                        // Filename is not carried — reachable via IFileStorageService at
-                        // download time, not needed for the list.
                         Documents = r.Documents
-                            .OrderBy(d => d.CreatedAt)
-                            .Select(d => new ValueTuple<Guid, Guid, DateTimeOffset>(
-                                d.Id, d.File.FileId, d.CreatedAt))
+                            .Select(d => new SubmittalDocumentRefDto(
+                                d.Id,
+                                d.File.FileId,
+                                d.CreatedAt))
                             .ToList(),
-                        // Nullable-safe projections: draft/submitted revisions have no Review yet;
-                        // unacknowledged revisions have no Acknowledgement. The `!` operator on
-                        // navigation was removed because it does not survive SQL nullability.
                         ReviewerUserId = r.Review != null ? r.Review.ReviewerUserId : null,
                         Decision = r.Review != null ? r.Review.Decision : null,
                         Comments = r.Review != null ? r.Review.Comments : null,
