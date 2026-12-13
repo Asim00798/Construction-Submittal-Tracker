@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SubmittalTracker.Domain", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SubmittalTracker.Infrastructure", "SubmittalTracker.Infrastructure\SubmittalTracker.Infrastructure.csproj", "{DDC44511-5593-448F-B55A-3F4F4AE09B63}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SubmittalTracker.Tests", "SubmittalTracker.Tests\SubmittalTracker.Tests.csproj", "{67250D1F-D643-4763-936A-25176C09AAFC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{DDC44511-5593-448F-B55A-3F4F4AE09B63}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DDC44511-5593-448F-B55A-3F4F4AE09B63}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DDC44511-5593-448F-B55A-3F4F4AE09B63}.Release|Any CPU.Build.0 = Release|Any CPU
+		{67250D1F-D643-4763-936A-25176C09AAFC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{67250D1F-D643-4763-936A-25176C09AAFC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{67250D1F-D643-4763-936A-25176C09AAFC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{67250D1F-D643-4763-936A-25176C09AAFC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
