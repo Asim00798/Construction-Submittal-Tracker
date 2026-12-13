@@ -1,0 +1,27 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+
+@model SubmittalDetailsViewModel
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Project</dt>
+            <dd class="col-sm-9">@Model.ProjectName</dd>
+
+            <dt class="col-sm-3">Spec section</dt>
+            <dd class="col-sm-9">@Model.SpecSectionDisplay</dd>
+
+            <dt class="col-sm-3">Responsible company</dt>
+            <dd class="col-sm-9">@Model.CompanyName</dd>
+
+            <dt class="col-sm-3">Created</dt>
+            <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+
+            @if (Model.ClosedAt.HasValue)
+            {
+                <dt class="col-sm-3">Closed</dt>
+                <dd class="col-sm-9">@Model.ClosedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+            }
+        </dl>
+    </div>
+</div>

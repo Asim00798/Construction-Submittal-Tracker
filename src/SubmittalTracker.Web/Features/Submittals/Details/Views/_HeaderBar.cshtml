@@ -1,0 +1,55 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+
+@model SubmittalDetailsViewModel
+
+@*
+    Page header: submittal identity (left) + action buttons (right).
+    Action buttons are driven by Model.Actions — a set of advisory flags
+    computed by the controller. They control visibility only; authorization
+    is enforced by the Application layer on POST.
+*@
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="mb-1"><code>@Model.Number</code> - @Model.Title</h1>
+        @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
+        <span class="ms-2 text-muted">@Model.TypeLabel</span>
+    </div>
+    <div>
+        @if (Model.Actions.CanAssignReviewer)
+        {
+            <a asp-controller="SubmittalAssignReviewer" asp-action="AssignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Assign reviewer</a>
+        }
+        @if (Model.Actions.CanReassignReviewer)
+        {
+            <a asp-controller="SubmittalAssignReviewer" asp-action="ReassignReviewer" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Reassign reviewer</a>
+        }
+        @if (Model.Actions.CanRecordDecision)
+        {
+            <a asp-controller="SubmittalRecordDecision" asp-action="RecordDecision" asp-route-id="@Model.SubmittalId" class="btn btn-primary">Record decision</a>
+        }
+        @if (Model.Actions.CanAcknowledge)
+        {
+            <a asp-controller="SubmittalClosure" asp-action="Acknowledge" asp-route-id="@Model.SubmittalId" class="btn btn-success">Acknowledge</a>
+        }
+        @if (Model.Actions.CanSubmitInitial)
+        {
+            <a asp-controller="SubmittalSubmit" asp-action="SubmitInitial" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit</a>
+        }
+        @if (Model.Actions.CanSubmitNewRevision)
+        {
+            <a asp-controller="SubmittalSubmit" asp-action="SubmitRevision" asp-route-id="@Model.SubmittalId" class="btn btn-success">Submit revision</a>
+        }
+        @if (Model.Actions.CanSetPlannedReturnByDate || Model.Actions.CanOverrideReturnByDate)
+        {
+            <a asp-controller="SubmittalReturnBy" asp-action="ReturnBy" asp-route-id="@Model.SubmittalId" class="btn btn-outline-secondary">Return-By date</a>
+        }
+        @if (Model.Actions.CanWithdraw)
+        {
+            <a asp-controller="SubmittalWithdraw" asp-action="Withdraw" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Withdraw</a>
+        }
+        @if (Model.Actions.CanAbandon)
+        {
+            <a asp-controller="SubmittalClosure" asp-action="Abandon" asp-route-id="@Model.SubmittalId" class="btn btn-outline-danger">Abandon</a>
+        }
+    </div>
+</div>

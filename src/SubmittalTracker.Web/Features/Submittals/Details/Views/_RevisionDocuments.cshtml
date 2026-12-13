@@ -1,0 +1,65 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+
+@model RevisionCardContext
+@{
+    var rev = Model.Revision;
+}
+
+@*
+    Documents list for a single revision: filename, size, upload timestamp,
+    Download button, and (when editable) Remove button. Section header is part
+    of the section — a documents list without its heading would be incomplete.
+*@
+<h3 class="h6 mt-3">Documents (@rev.Documents.Count)</h3>
+
+@if (rev.Documents.Count == 0)
+{
+    <p class="text-muted mb-0 small">No documents on this revision.</p>
+}
+else
+{
+    <ul class="list-unstyled mb-0">
+        @foreach (var doc in rev.Documents)
+        {
+            Model.DocumentMetadata.TryGetValue(doc.FileId, out var metadata);
+            var displayName = metadata?.FileName ?? $"file-{doc.FileId.ToString("N").Substring(0, 8)}";
+            var displaySize = metadata is not null
+            ? $"{(metadata.SizeBytes / 1024.0 / 1024.0).ToString("0.0")} MB"
+            : null;
+
+            <li class="d-flex justify-content-between align-items-center py-1">
+                <span>
+                    📄 <strong>@displayName</strong>
+                    @if (displaySize is not null)
+                    {
+                        <span class="text-muted small ms-2">@displaySize</span>
+                    }
+                    <span class="text-muted small ms-2">
+                        (uploaded @doc.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                    </span>
+                </span>
+                <span>
+                    <a asp-controller="SubmittalDocuments"
+                       asp-action="Download"
+                       asp-route-submittalId="@Model.SubmittalId"
+                       asp-route-documentId="@doc.DocumentId"
+                       class="btn btn-sm btn-outline-primary">
+                        Download
+                    </a>
+                    @if (rev.IsCurrent && Model.CanRemoveDocument)
+                    {
+                        <form asp-controller="SubmittalDocuments"
+                              asp-action="Remove"
+                              asp-route-submittalId="@Model.SubmittalId"
+                              asp-route-documentId="@doc.DocumentId"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('Remove this document?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                        </form>
+                    }
+                </span>
+            </li>
+        }
+    </ul>
+}

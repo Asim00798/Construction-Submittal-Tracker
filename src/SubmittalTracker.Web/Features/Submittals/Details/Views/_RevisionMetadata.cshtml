@@ -1,0 +1,61 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+
+@model SubmittalRevisionItemViewModel
+
+@*
+    Revision lifecycle metadata: submission, Return-By, reviewer, decision,
+    comments, acknowledgement. Display-only — no actions, no document list.
+    The parent _RevisionCard owns the card wrapper; this partial renders the
+    <dl> block only.
+*@
+<dl class="row mb-2">
+    <dt class="col-sm-3">Submitted</dt>
+    <dd class="col-sm-9">
+        @(Model.SubmittedAt.HasValue
+                ? $"{Model.SubmittedAt.Value.ToLocalTime():yyyy-MM-dd HH:mm} by {Model.SubmittedByName ?? "unknown"}"
+                : "Not yet submitted")
+    </dd>
+
+    <dt class="col-sm-3">Return-By</dt>
+    <dd class="col-sm-9">
+        @if (Model.ReturnByDate.HasValue)
+        {
+            <span class="@(Model.IsOverdue ? "text-danger fw-bold" : "")">
+                @Model.ReturnByDate.Value.ToString("yyyy-MM-dd")
+                @(Model.IsOverdue ? "(overdue)" : "")
+            </span>
+        }
+        else
+        {
+            <span>Not set</span>
+        }
+        @if (Model.PlannedReturnByDate.HasValue)
+        {
+            <span class="text-muted small ms-2">(planned: @Model.PlannedReturnByDate.Value.ToString("yyyy-MM-dd"))</span>
+        }
+    </dd>
+
+    @if (Model.ReviewerName is not null)
+    {
+        <dt class="col-sm-3">Reviewer</dt>
+        <dd class="col-sm-9">@Model.ReviewerName</dd>
+    }
+
+    @if (Model.DecidedAt.HasValue)
+    {
+        <dt class="col-sm-3">Decided</dt>
+        <dd class="col-sm-9">@Model.DecidedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.Comments))
+    {
+        <dt class="col-sm-3">Comments</dt>
+        <dd class="col-sm-9">@Model.Comments</dd>
+    }
+
+    @if (Model.AcknowledgedAt.HasValue)
+    {
+        <dt class="col-sm-3">Acknowledged</dt>
+        <dd class="col-sm-9">@Model.AcknowledgedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+    }
+</dl>

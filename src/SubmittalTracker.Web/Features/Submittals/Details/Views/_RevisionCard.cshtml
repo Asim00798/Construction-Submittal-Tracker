@@ -1,0 +1,23 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.Details.ViewModels
+
+@model RevisionCardContext
+@{
+    var rev = Model.Revision;
+}
+
+<div class="card mb-3 @(rev.IsCurrent ? "border-primary" : "")">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>
+            <strong>Revision @rev.RevisionNumber</strong>
+            @if (rev.IsCurrent)
+            {
+                <span class="badge bg-primary ms-2">Current</span>
+            }
+        </span>
+        <span>@await Html.PartialAsync("_StatusBadge", rev.DecisionBadge)</span>
+    </div>
+    <div class="card-body">
+        @await Html.PartialAsync("_RevisionMetadata", rev)
+        @await Html.PartialAsync("_RevisionDocuments", Model)
+    </div>
+</div>
