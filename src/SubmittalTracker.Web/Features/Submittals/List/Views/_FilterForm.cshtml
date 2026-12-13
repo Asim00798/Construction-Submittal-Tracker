@@ -1,0 +1,47 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.List
+@using SubmittalTracker.Web.Features.Submittals.List.ViewModels
+
+@model SubmittalListViewModel
+
+@*
+    Filter controls for the submittals list. GET form — submits query parameters
+    to SubmittalsListController.Index. Every field is optional; an empty field
+    means "no filter for this dimension."
+
+    The form action targets the current controller (Index on SubmittalsListController),
+    so no asp-controller is needed — the tag helper resolves it against the ambient
+    controller from route data. That is the deliberate exception to the
+    "always specify asp-controller" rule (same-controller GET forms).
+*@
+<form method="get" asp-action="Index" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input name="searchTerm" value="@Model.SearchTerm" class="form-control" placeholder="Search title or number..." />
+    </div>
+    <div class="col-md-3">
+        <select name="projectId" class="form-select">
+            @foreach (var opt in Model.Projects)
+            {
+                <option value="@opt.Value" selected="@(Model.ProjectIdFilter == opt.Value ? "selected" : null)">@opt.Label</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="statusFilter" class="form-select">
+            <option value="">All statuses</option>
+            @foreach (SubmittalStatus s in Enum.GetValues<SubmittalStatus>())
+            {
+                <option value="@s" selected="@(Model.StatusFilter == s ? "selected" : null)">
+                    @SubmittalFormatter.FormatStatus(s)
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2 form-check pt-2">
+        <input type="checkbox" name="overdue" value="true" class="form-check-input" id="overdueCheck"
+               checked="@(Model.OverdueOnly == true ? "checked" : null)" />
+        <label class="form-check-label" for="overdueCheck">Overdue only</label>
+    </div>
+    <div class="col-md-1">
+        <button type="submit" class="btn btn-outline-secondary w-100">Filter</button>
+    </div>
+</form>

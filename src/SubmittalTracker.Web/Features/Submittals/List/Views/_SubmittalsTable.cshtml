@@ -1,0 +1,52 @@
+﻿@using SubmittalTracker.Web.Features.Submittals.List.ViewModels
+
+@model IReadOnlyList<SubmittalListItemViewModel>
+
+@*
+    Submittal list table. Renders one row per item.
+
+    Empty-state handling is the caller's responsibility — Index.cshtml renders
+    the "no results" alert when Model.Count == 0 and does not invoke this partial
+    in that case. This partial assumes Model.Count >= 1.
+
+    The Details button links to SubmittalsDetails — the workflow split moved
+    Details off the Submittals controller, so asp-controller is required
+    (this is the correct behavior; the original asp-action="Details" alone would
+    resolve to /SubmittalsList/Details/{id}, which does not exist).
+*@
+<table class="table table-striped table-hover align-middle">
+    <thead>
+        <tr>
+            <th style="width: 10rem;">Number</th>
+            <th>Title</th>
+            <th>Project</th>
+            <th style="width: 10rem;">Status</th>
+            <th style="width: 8rem;">Return-By</th>
+            <th style="width: 10rem;">Created</th>
+            <th class="text-end" style="width: 6rem;"></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr class="@(item.IsOverdue ? "table-warning" : "")">
+                <td><code>@item.Number</code></td>
+                <td>@item.Title</td>
+                <td>@item.ProjectName</td>
+                <td>@await Html.PartialAsync("_StatusBadge", item.StatusBadge)</td>
+                <td>
+                    @if (item.CurrentReturnByDate.HasValue)
+                    {
+                        <span class="@(item.IsOverdue ? "text-danger fw-bold" : "")">
+                            @item.CurrentReturnByDate.Value.ToString("yyyy-MM-dd")
+                        </span>
+                    }
+                </td>
+                <td class="text-muted small">@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                <td class="text-end">
+                    <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@item.SubmittalId" class="btn btn-sm btn-outline-primary">Details</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
