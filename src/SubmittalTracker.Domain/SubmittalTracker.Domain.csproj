@@ -11,5 +11,9 @@
       <_Parameter1>SubmittalTracker.Infrastructure</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
-
+	
+  <ItemGroup>
+        <InternalsVisibleTo Include="SubmittalTracker.Tests" />
+  </ItemGroup>
+	
 </Project>
