@@ -145,10 +145,10 @@ public sealed class SubmittalRecordDecisionController : Controller
     {
         return new[]
         {
-            BreadcrumbItem.Link("Submittals", "/Submittals"),
-            BreadcrumbItem.Link(submittal.Number, $"/Submittals/Details/{submittal.SubmittalId}"),
-            BreadcrumbItem.Current("Record decision")
-        };
+        BreadcrumbItem.Link("Submittals", "/SubmittalsList"),
+        BreadcrumbItem.Link(submittal.Number, $"/SubmittalsDetails/Details/{submittal.SubmittalId}"),
+        BreadcrumbItem.Current("Record decision")
+    };
     }
 
     /// <summary>
