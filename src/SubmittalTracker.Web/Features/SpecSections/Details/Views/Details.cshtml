@@ -16,15 +16,15 @@
         @await Html.PartialAsync("_StatusBadge", Model.StatusBadge)
     </div>
     <div>
-        <a asp-action="Rename" asp-route-id="@Model.SpecSectionId" class="btn btn-outline-secondary">Rename</a>
+        <a asp-controller="SpecSectionsRename" asp-action="Rename" asp-route-id="@Model.SpecSectionId" class="btn btn-outline-secondary">Rename</a>
 
         @if (Model.IsActive)
         {
-            <a asp-action="Archive" asp-route-id="@Model.SpecSectionId" class="btn btn-outline-warning">Archive</a>
+            <a asp-controller="SpecSectionsArchive" asp-action="Archive" asp-route-id="@Model.SpecSectionId" class="btn btn-outline-warning">Archive</a>
         }
         else
         {
-            <form asp-action="Reactivate" asp-route-id="@Model.SpecSectionId" method="post" class="d-inline">
+            <form asp-controller="SpecSectionsArchive" asp-action="Reactivate" asp-route-id="@Model.SpecSectionId" method="post" class="d-inline">
                 <button type="submit" class="btn btn-outline-success">Reactivate</button>
             </form>
         }
@@ -47,5 +47,5 @@
 </div>
 
 <div class="mt-3">
-    <a asp-action="Index" class="btn btn-link">Back to list</a>
+    <a asp-controller="SpecSectionsList" asp-action="Index" class="btn btn-link">Back to list</a>
 </div>

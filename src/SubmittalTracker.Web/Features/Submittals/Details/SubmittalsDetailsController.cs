@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using SubmittalTracker.Application.Companies.Contracts;
 using SubmittalTracker.Application.Companies.Dtos;
 using SubmittalTracker.Application.Projects.Contracts;
@@ -15,9 +14,9 @@ using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Submittals.Enums;
 using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Web.Features.Submittals.Details.ViewModels;
+using SubmittalTracker.Web.Shared.Formatters;
 using SubmittalTracker.Web.Shared.ViewModels.Navigation;
 using SubmittalTracker.Web.Shared.ViewModels.Status;
-using SubmittalTracker.Web.Shared.Formatters;
 
 namespace SubmittalTracker.Web.Features.Submittals.Details;
 
@@ -210,19 +209,49 @@ public sealed class SubmittalsDetailsController : Controller
         return result;
     }
 
+    // ── Effective current revision resolution ──────────────────────
+
+    /// <summary>
+    /// Resolves the effective current revision ID for UI purposes.
+    /// <para>
+    /// <b>Why this exists:</b> the DTO's <see cref="SubmittalDetailsDto.CurrentRevisionId"/>
+    /// mirrors the raw entity property, which is <c>null</c> for initial revisions
+    /// (the domain's <c>CurrentRevision</c> getter falls back to highest-numbered, but
+    /// the DTO does not). This method computes the effective ID once per request —
+    /// preferring the persisted value, falling back to the highest-numbered revision —
+    /// so <c>IsCurrent</c> flags and reviewer-assignment checks are correct.
+    /// </para>
+    /// <para>
+    /// <b>Root cause note:</b> the Application layer should set <c>CurrentRevisionId</c>
+    /// after the three-step insert (per Data Model EX-01). Until that's fixed, this
+    /// Web-layer fallback mirrors the domain behavior.
+    /// </para>
+    /// </summary>
+    private static Guid? ResolveEffectiveCurrentRevisionId(SubmittalDetailsDto submittal)
+        => submittal.CurrentRevisionId
+           ?? submittal.Revisions
+               .OrderByDescending(r => r.RevisionNumber)
+               .FirstOrDefault()?.RevisionId;
+
     /// <summary>
     /// Maps the submittal's revision DTOs to view models, ordered newest-first,
     /// resolving user IDs to names via the pre-loaded dictionary and computing
     /// per-revision overdue state against today.
+    /// <para>
+    /// Uses <see cref="ResolveEffectiveCurrentRevisionId"/> so the "Current" badge
+    /// renders correctly even when the DTO's <c>CurrentRevisionId</c> is null
+    /// (the initial-revision case).
+    /// </para>
     /// </summary>
     private static IReadOnlyList<SubmittalRevisionItemViewModel> MapRevisions(
         SubmittalDetailsDto submittal, IReadOnlyDictionary<Guid, string> userNames)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveCurrentId = ResolveEffectiveCurrentRevisionId(submittal);
 
         return submittal.Revisions
             .OrderByDescending(r => r.RevisionNumber)
-            .Select(r => MapRevision(r, submittal.CurrentRevisionId, userNames, today))
+            .Select(r => MapRevision(r, effectiveCurrentId, userNames, today))
             .ToList();
     }
 
@@ -278,6 +307,11 @@ public sealed class SubmittalsDetailsController : Controller
     /// action whose flag is false will still get a 403 or 400 from the Application
     /// layer.
     /// </para>
+    /// <para>
+    /// <b>Effective current revision:</b> uses <see cref="ResolveEffectiveCurrentRevisionId"/>
+    /// so the <c>isAssignedReviewer</c> check and the <c>documentCount</c> derivation
+    /// work for initial revisions (where the DTO's <c>CurrentRevisionId</c> is null).
+    /// </para>
     /// </summary>
     private SubmittalActionFlags ComputeActionFlags(
         SubmittalDetailsDto submittal, SubmittalDetailsData details)
@@ -290,8 +324,10 @@ public sealed class SubmittalsDetailsController : Controller
         var isPm = role == UserRole.ProjectManager;
         var isReviewer = role == UserRole.TechnicalReviewer;
 
+        var effectiveCurrentId = ResolveEffectiveCurrentRevisionId(submittal);
+
         var currentRevision = submittal.Revisions
-            .FirstOrDefault(r => r.RevisionId == submittal.CurrentRevisionId);
+            .FirstOrDefault(r => r.RevisionId == effectiveCurrentId);
 
         var isAssignedReviewer = status == SubmittalStatus.UnderReview
             && currentRevision?.ReviewerUserId.HasValue == true
@@ -324,15 +360,17 @@ public sealed class SubmittalsDetailsController : Controller
 
     /// <summary>
     /// Step 4 of GET Details — assembles the view model and renders the view.
-    /// Formatting helpers (<see cref="FormatType"/>, <see cref="FormatStatus"/>)
-    /// are internal static so other Submittal controllers can reuse them without
-    /// duplicating the enum-to-label mapping.
+    /// Uses <see cref="ResolveEffectiveCurrentRevisionId"/> for
+    /// <c>CurrentRevisionId</c> so the view model carries the effective ID rather
+    /// than the raw (possibly-null) entity value.
     /// </summary>
     private IActionResult RenderDetailsView(
         SubmittalDetailsDto submittal,
         SubmittalDetailsData details,
         SubmittalActionFlags actions)
     {
+        var effectiveCurrentId = ResolveEffectiveCurrentRevisionId(submittal);
+
         return View(new SubmittalDetailsViewModel
         {
             SubmittalId = submittal.SubmittalId,
@@ -346,7 +384,7 @@ public sealed class SubmittalsDetailsController : Controller
             SpecSectionDisplay = FormatSpecSectionDisplay(details.SpecSection),
             CompanyName = details.Company?.Name ?? "(unknown company)",
             ProjectId = submittal.ProjectId,
-            CurrentRevisionId = submittal.CurrentRevisionId ?? Guid.Empty,
+            CurrentRevisionId = effectiveCurrentId ?? Guid.Empty,
             Revisions = details.Revisions,
             AuditTrail = details.Audit.Select(MapAudit).ToList(),
             Actions = actions,
@@ -376,5 +414,5 @@ public sealed class SubmittalsDetailsController : Controller
         ToStatusLabel = SubmittalFormatter.FormatStatus(entry.ToStatus),
         ChangedAt = entry.ChangedAt,
         Reason = entry.Reason
-    }; 
+    };
 }

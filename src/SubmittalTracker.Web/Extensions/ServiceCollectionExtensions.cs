@@ -47,14 +47,8 @@ public static class ServiceCollectionExtensions
 
         services.ConfigureApplicationCookie(options =>
         {
-            // Match the actual route — there is no AccountController; the account
-            // feature is split into AccountLoginController and
-            // AccountChangePasswordController. Pointing LoginPath at the real route
-            // restores the default redirect-to-login behavior for unauthenticated
-            // requests (previously overridden to 403, which was user-hostile for
-            // expired sessions).
             options.LoginPath = "/account/login";
-            options.AccessDeniedPath = "/home/status?code=403";
+            options.AccessDeniedPath = "/home/status";
         });
 
         services.AddHttpContextAccessor();

@@ -42,7 +42,7 @@
         </div>
 
         <button type="submit" class="btn btn-primary">Set planned date</button>
-        <a asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
+        <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
     </form>
 }
 else if (Model.IsSubmittedOrUnderReview)
@@ -64,7 +64,7 @@ else if (Model.IsSubmittedOrUnderReview)
         </div>
 
         <button type="submit" class="btn btn-warning">Override</button>
-        <a asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
+        <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
     </form>
 }
 

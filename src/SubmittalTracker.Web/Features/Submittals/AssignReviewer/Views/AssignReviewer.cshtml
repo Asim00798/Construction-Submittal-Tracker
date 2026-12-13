@@ -15,9 +15,19 @@
 @if (Model.Candidates.Count == 0)
 {
     <div class="alert alert-warning mt-3">
-        No active Technical Reviewer is a member of this project. Add one via
-        <a asp-controller="Projects" asp-action="AddMember" asp-route-id="@Model.SubmittalId">project membership</a>
-        before assigning a reviewer.
+        <p class="mb-2">
+            No active Technical Reviewer is a member of this submittal's project.
+            A reviewer must be a project member before they can be assigned.
+        </p>
+        <p class="mb-0">
+            To add one: click <strong>Cancel</strong> below, open the project's detail
+            page from the submittal's breadcrumb trail, then use
+            <strong>Manage members</strong> to add a Technical Reviewer.
+        </p>
+    </div>
+
+    <div class="mt-3">
+        <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
     </div>
 }
 else
@@ -38,6 +48,6 @@ else
         </div>
 
         <button type="submit" class="btn btn-primary">Assign</button>
-        <a asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
+        <a asp-controller="SubmittalsDetails" asp-action="Details" asp-route-id="@Model.SubmittalId" class="btn btn-link">Cancel</a>
     </form>
 }

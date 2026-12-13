@@ -27,5 +27,5 @@
 
 <form asp-action="Deactivate" asp-route-id="@Model.UserId" method="post">
     <button type="submit" class="btn btn-danger">Deactivate</button>
-    <a asp-action="Details" asp-route-id="@Model.UserId" class="btn btn-link">Cancel</a>
+    <a asp-controller="UsersDetails" asp-action="Details" asp-route-id="@Model.UserId" class="btn btn-link">Cancel</a>
 </form>
