@@ -1,0 +1,61 @@
+﻿@using SubmittalTracker.Web.Features.Dashboard.Index.ViewModels
+
+@model DashboardIndexViewModel
+
+@*
+    Submitter dashboard: draft / revision-required / awaiting-acknowledgement
+    count cards, plus the two reminder lists that surface what the Submitter
+    owes next. No other role's data is read from the model.
+*@
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Draft",
+                Count = Model.DraftCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "Draft"
+                })
+    </div>
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Revision required",
+                Count = Model.RevisionRequiredCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "RevisionRequired"
+                })
+    </div>
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Awaiting acknowledgement",
+                Count = Model.AwaitingAcknowledgementCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "AwaitingAcknowledgement"
+                })
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Needs your action</h2>
+<div class="row g-3">
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Revisions required",
+                EmptyMessage = "No submittals need revision right now.",
+                Items = Model.RevisionRequiredItems
+                })
+    </div>
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Awaiting your acknowledgement",
+                EmptyMessage = "Nothing waiting to be acknowledged.",
+                Items = Model.AwaitingAcknowledgementItems
+                })
+    </div>
+</div>

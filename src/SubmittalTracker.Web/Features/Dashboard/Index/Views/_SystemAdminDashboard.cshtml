@@ -1,0 +1,62 @@
+﻿@using SubmittalTracker.Web.Features.Dashboard.Index.ViewModels
+
+@model DashboardIndexViewModel
+
+@*
+    System Administrator dashboard: tenant-wide counts and system-wide overdue.
+    Admin is read-only across all modules per ADR-0005 — the cards drill into
+    the corresponding list pages (Users, Projects, Submittals) without any
+    admin-specific write actions.
+*@
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Users",
+                Count = Model.TotalUsersCount,
+                Controller = "UsersList",
+                Action = "Index"
+                })
+    </div>
+    <div class="col-md-3">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Active projects",
+                Count = Model.TotalActiveProjectsCount,
+                Controller = "ProjectsList",
+                Action = "Index"
+                })
+    </div>
+    <div class="col-md-3">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Active submittals",
+                Count = Model.TotalActiveSubmittalsCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                NonTerminalOnly = true
+                })
+    </div>
+    <div class="col-md-3">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "System-wide overdue",
+                Count = Model.TotalSystemOverdueCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                Overdue = true
+                })
+    </div>
+</div>
+
+<h2 class="h5 mb-3">System overview</h2>
+<div class="row g-3">
+    <div class="col-lg-8">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "System-wide overdue submittals",
+                EmptyMessage = "No overdue submittals anywhere in the system.",
+                Items = Model.SystemWideOverdueItems
+                })
+    </div>
+</div>

@@ -1,0 +1,61 @@
+﻿@using SubmittalTracker.Web.Features.Dashboard.Index.ViewModels
+
+@model DashboardIndexViewModel
+
+@*
+    Project Manager dashboard: reviewer-assignment queue, under-review load,
+    and overdue-in-my-projects. The cards link into SubmittalsList with the
+    appropriate status filter — clicking them opens a filtered submittal list.
+*@
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Awaiting reviewer assignment",
+                Count = Model.AwaitingReviewerAssignmentCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "Submitted"
+                })
+    </div>
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Under review",
+                Count = Model.UnderReviewInMyProjectsCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "UnderReview"
+                })
+    </div>
+    <div class="col-md-4">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Overdue in my projects",
+                Count = Model.OverdueInMyProjectsCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                Overdue = true
+                })
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Needs your attention</h2>
+<div class="row g-3">
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Overdue submittals",
+                EmptyMessage = "No overdue submittals in your projects.",
+                Items = Model.OverdueInMyProjectsItems
+                })
+    </div>
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Awaiting reviewer assignment",
+                EmptyMessage = "All submitted revisions have a reviewer.",
+                Items = Model.AwaitingReviewerAssignmentItems
+                })
+    </div>
+</div>

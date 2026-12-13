@@ -1,0 +1,57 @@
+﻿@using SubmittalTracker.Web.Features.Dashboard.Index.ViewModels
+
+@model DashboardIndexViewModel
+
+@*
+    Technical Reviewer dashboard: assigned-to-me and overdue review counts,
+    plus the two lists showing what's currently on the reviewer's plate.
+
+    The ReviewerUserId filter on the cards scopes the resulting SubmittalsList
+    to submittals where the current user is the assigned reviewer — so clicking
+    the card drills into "my assigned submittals" rather than "all under review
+    in my projects."
+*@
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Assigned to me",
+                Count = Model.AssignedToMeCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                StatusFilter = "UnderReview",
+                ReviewerUserId = Model.CurrentUserId
+                })
+    </div>
+    <div class="col-md-6">
+        @await Html.PartialAsync("_CountCard", new CountCardViewModel
+                {
+            Label = "Overdue reviews",
+                Count = Model.OverdueAssignedToMeCount,
+                Controller = "SubmittalsList",
+                Action = "Index",
+                Overdue = true,
+                ReviewerUserId = Model.CurrentUserId
+                })
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Your reviews</h2>
+<div class="row g-3">
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Overdue",
+                EmptyMessage = "No overdue reviews. Nice work.",
+                Items = Model.OverdueAssignedToMeItems
+                })
+    </div>
+    <div class="col-lg-6">
+        @await Html.PartialAsync("_ReminderList", new ReminderListViewModel
+                {
+            Title = "Assigned to you",
+                EmptyMessage = "No submittals assigned right now.",
+                Items = Model.AssignedToMeItems
+                })
+    </div>
+</div>
