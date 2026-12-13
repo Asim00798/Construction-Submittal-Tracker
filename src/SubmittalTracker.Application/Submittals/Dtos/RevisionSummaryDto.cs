@@ -11,8 +11,15 @@ public sealed record RevisionSummaryDto
     public DateOnly? ReturnByDate { get; init; }
     public DateOnly? PlannedReturnByDate { get; init; }
     public int DocumentCount { get; init; }
-    public IReadOnlyList<(Guid DocumentId, Guid FileId, DateTimeOffset UploadedAt)> Documents { get; init; }
-        = Array.Empty<(Guid DocumentId, Guid FileId, DateTimeOffset UploadedAt)>();
+
+    /// <summary>
+    /// Per-revision document references. Uses a named record (not a tuple) because
+    /// EF Core's expression-tree translator does not support tuple literals in a
+    /// projection that runs against the database.
+    /// </summary>
+    public IReadOnlyList<SubmittalDocumentRefDto> Documents { get; init; }
+        = Array.Empty<SubmittalDocumentRefDto>();
+
     public Guid? ReviewerUserId { get; init; }
     public ReviewDecision? Decision { get; init; }
     public string? Comments { get; init; }
