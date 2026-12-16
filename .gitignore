@@ -51,6 +51,7 @@ TestResults/
 ##################################
 appsettings.Local.json
 appsettings.Development.json
+appsettings.Test.json
 appsettings.*.Local.json
 secrets.json
 
