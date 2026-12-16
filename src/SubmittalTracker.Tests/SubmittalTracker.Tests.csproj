@@ -58,11 +58,4 @@
 		<ProjectReference Include="..\SubmittalTracker.Web\SubmittalTracker.Web.csproj" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<!-- Test Configuration -->
-		<None Update="appsettings.Test.json">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
-
 </Project>
