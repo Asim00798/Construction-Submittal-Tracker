@@ -1,34 +1,40 @@
 ﻿using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Routing;
 using SubmittalTracker.Web.Extensions;
 using Xunit;
 
 namespace SubmittalTracker.Tests.Architecture.Unit;
 
 /// <summary>
-/// Tests the reflection-based view-location expander that maps each controller
-/// to its feature-workflow view folder. The expander is the mechanism that
-/// makes the workflow-slice architecture work without per-controller view
-/// registration — if it breaks, every workflow's views 404 simultaneously.
+/// Tests the reflection-based <see cref="FeatureWorkflowViewLocationExpander"/>
+/// — the mechanism that maps each controller to its feature-workflow view folder
+/// (per the Web Layer Architecture Design). The expander derives the path from
+/// the controller's namespace, so a controller in the wrong namespace would 404
+/// its views at runtime. These tests pin the expander's contract: for a
+/// recognized controller, prepend <c>/Features/{Feature}/{Workflow}/Views/{0}.cshtml</c>;
+/// for an unknown controller, return only the default view locations.
 /// </summary>
 public sealed class FeatureWorkflowViewLocationExpanderTests
 {
     private static readonly FeatureWorkflowViewLocationExpander Expander = new();
 
+    // ── Known controllers — feature path prepended ──────────────────
+
     [Fact]
     public void ExpandViewLocations_ForCompaniesListController_ReturnsCompaniesListFolder()
     {
         var result = ExpandFor("CompaniesList");
-
         result.Should().Contain("/Features/Companies/List/Views/{0}.cshtml");
     }
 
     [Fact]
     public void ExpandViewLocations_ForSubmittalRecordDecisionController_ReturnsRecordDecisionFolder()
     {
-        // The most deeply-nested workflow — verifies multi-segment paths.
         var result = ExpandFor("SubmittalRecordDecision");
-
         result.Should().Contain("/Features/Submittals/RecordDecision/Views/{0}.cshtml");
     }
 
@@ -36,44 +42,56 @@ public sealed class FeatureWorkflowViewLocationExpanderTests
     public void ExpandViewLocations_ForHomeController_ReturnsHomeIndexFolder()
     {
         var result = ExpandFor("Home");
-
         result.Should().Contain("/Features/Home/Index/Views/{0}.cshtml");
     }
+
+    // ── Unknown controllers — no feature path ───────────────────────
 
     [Fact]
     public void ExpandViewLocations_ForUnknownController_ReturnsOnlyDefaultLocations()
     {
-        // A controller that isn't in the expander's map (e.g., one outside
-        // Features/) gets the default locations only — no custom path added.
         var result = ExpandFor("UnknownController");
-
         result.Should().NotContainMatch("*/Features/*/Views/*.cshtml");
     }
+
+    // ── Always — fallback locations preserved ───────────────────────
 
     [Fact]
     public void ExpandViewLocations_AlwaysAppendsFallbackLocations()
     {
-        // The default locations must remain — they're the safety net that lets
-        // shared partials (_Layout, _StatusBadge, etc.) resolve when the
-        // workflow-specific folder doesn't contain them.
         var result = ExpandFor("CompaniesList");
-
-        result.Should().HaveCountGreaterThan(1,
-            "the expander prepends its feature path but must not discard the defaults");
+        result.Should().HaveCountGreaterThan(1);
     }
 
+    // ── Helpers ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Invokes the expander for the given controller against the standard
+    /// default view locations, returning the expanded list. Mirrors the call
+    /// site in <c>MvcBuilderExtensions.AddFeatureViewLocations</c> —
+    /// <c>ExpandViewLocations(context, defaultLocations)</c>.
+    /// </summary>
     private static IReadOnlyList<string> ExpandFor(string controllerName)
     {
         var context = BuildContext(controllerName);
-        return Expander.ExpandViewLocations(context, DefaultViewLocations()).ToList();
+        return Expander.ExpandViewLocations(context, DefaultViewLocations).ToList();
     }
 
+    /// <summary>
+    /// Builds the <see cref="ViewLocationExpanderContext"/> the expander reads.
+    /// Only <c>ControllerName</c> is consulted by the expander — the other
+    /// context values are placeholders. <c>ActionContext</c> is constructed
+    /// with real objects (not <c>null!</c>) because the
+    /// <see cref="ViewLocationExpanderContext"/> constructor validates
+    /// non-null on it and throws <see cref="ArgumentNullException"/> otherwise.
+    /// </summary>
     private static ViewLocationExpanderContext BuildContext(string controllerName)
     {
-        // The expander reads only ControllerName; the other context values are
-        // not used. Passing empty placeholders keeps the test honest about that.
         return new ViewLocationExpanderContext(
-            actionContext: null!,
+            actionContext: new ActionContext(
+                new DefaultHttpContext(),
+                new RouteData(),
+                new ActionDescriptor()),
             viewName: "Index",
             controllerName: controllerName,
             areaName: null,
@@ -81,11 +99,14 @@ public sealed class FeatureWorkflowViewLocationExpanderTests
             isMainPage: true);
     }
 
-    private static IEnumerable<string> DefaultViewLocations()
+    /// <summary>
+    /// The two default MVC view locations the expander must always append
+    /// after its feature path (so shared partials like <c>_Layout</c>,
+    /// <c>_StatusBadge</c> resolve). Mirrors the framework's default set.
+    /// </summary>
+    private static readonly string[] DefaultViewLocations =
     {
-        // Mirrors the defaults MVC ships with. Any non-empty set works — the
-        // expander must append to whatever the framework provides.
-        yield return "/Views/{1}/{0}.cshtml";
-        yield return "/Views/Shared/{0}.cshtml";
-    }
+        "/Views/{1}/{0}.cshtml",
+        "/Views/Shared/{0}.cshtml",
+    };
 }

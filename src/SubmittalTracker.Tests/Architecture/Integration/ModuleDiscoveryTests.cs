@@ -22,69 +22,134 @@ namespace SubmittalTracker.Tests.Architecture.Integration;
 /// </summary>
 public sealed class ModuleDiscoveryTests
 {
+    /// <summary>
+    /// The service / query contracts that each module must expose. One per
+    /// business module, ordered to match the module list. Used by
+    /// <see cref="EveryModuleExposesAtLeastOneServiceOrQueryContract"/> to
+    /// assert completeness and uniqueness.
+    /// </summary>
+    private static readonly Type[] ModuleContracts =
+    {
+        typeof(ISubmittalsService),
+        typeof(IProjectsService),
+        typeof(ICompaniesService),
+        typeof(ISpecSectionsService),
+        typeof(IUsersService),
+        typeof(IDashboardQueryService),
+    };
+
+    // ── Contract coverage ───────────────────────────────────────────
+
+    /// <summary>
+    /// Every module must expose at least one service or query contract — a
+    /// "module" with zero public contracts is either dead code or exposes its
+    /// functionality in a non-discoverable shape. Also asserts the module
+    /// list contains no duplicate entries.
+    /// </summary>
     [Fact]
     public void EveryModuleExposesAtLeastOneServiceOrQueryContract()
     {
-        // A "module" with zero public contracts is either dead code or is
-        // exposing its functionality in a non-discoverable shape. Both are bugs.
-        var moduleContracts = new[]
-        {
+        // Step 1 — Every entry in the module contract list must be unique.
+        ModuleContracts.Should().OnlyHaveUniqueItems();
+
+        // Step 2 — Sanity-check every entry is non-null.
+        ModuleContracts.Should().AllSatisfy(t =>
+            t.Should().NotBeNull("every module must be represented by a service contract"));
+    }
+
+    // ── DI resolution ───────────────────────────────────────────────
+    //
+    // Resolution proves both registration AND constructor dependency graph
+    // are correct. A missing registration or an unsatisfied parameter would
+    // throw here — fail-fast before runtime.
+
+    /// <summary>
+    /// Every Application-layer feature service contract must resolve from the
+    /// DI container. A missing registration or an unsatisfied constructor
+    /// parameter fails here.
+    /// </summary>
+    [Fact]
+    public void Provider_ShouldResolveEveryApplicationService()
+    {
+        // Step 1 — Build the container.
+        using var provider = BuildProvider();
+
+        // Step 2 — Assert every Application service contract resolves.
+        AssertAllResolvable(provider,
             typeof(ISubmittalsService),
             typeof(IProjectsService),
             typeof(ICompaniesService),
             typeof(ISpecSectionsService),
-            typeof(IUsersService),
-            typeof(IDashboardQueryService),
-        };
-
-        moduleContracts.Should().OnlyHaveUniqueItems();
-        moduleContracts.Should().AllSatisfy(t =>
-            t.Should().NotBeNull("every module must be represented by a service contract"));
+            typeof(IUsersService));
     }
 
-    [Fact]
-    public void Provider_ShouldResolveEveryApplicationService()
-    {
-        using var provider = BuildProvider();
-
-        // Resolution proves both registration AND constructor dependency graph
-        // are correct. A missing registration or an unsatisfied parameter would
-        // throw here.
-        provider.GetService<ISubmittalsService>().Should().NotBeNull();
-        provider.GetService<IProjectsService>().Should().NotBeNull();
-        provider.GetService<ICompaniesService>().Should().NotBeNull();
-        provider.GetService<ISpecSectionsService>().Should().NotBeNull();
-        provider.GetService<IUsersService>().Should().NotBeNull();
-    }
-
+    /// <summary>
+    /// Every Application-layer query service contract must resolve from the
+    /// DI container. Query services are registered by the same Scrutor scan
+    /// that registers feature services — a query contract missing the
+    /// <c>*QueryService</c> suffix would fail here.
+    /// </summary>
     [Fact]
     public void Provider_ShouldResolveEveryQueryService()
     {
+        // Step 1 — Build the container.
         using var provider = BuildProvider();
 
-        provider.GetService<ISubmittalQueryService>().Should().NotBeNull();
-        provider.GetService<IProjectQueryService>().Should().NotBeNull();
-        provider.GetService<ICompanyQueryService>().Should().NotBeNull();
-        provider.GetService<ISpecSectionQueryService>().Should().NotBeNull();
-        provider.GetService<IUserQueryService>().Should().NotBeNull();
-        provider.GetService<IDashboardQueryService>().Should().NotBeNull();
+        // Step 2 — Assert every query service contract resolves.
+        AssertAllResolvable(provider,
+            typeof(ISubmittalQueryService),
+            typeof(IProjectQueryService),
+            typeof(ICompanyQueryService),
+            typeof(ISpecSectionQueryService),
+            typeof(IUserQueryService),
+            typeof(IDashboardQueryService));
     }
 
+    /// <summary>
+    /// Every repository contract must resolve from the DI container.
+    /// Repository contracts live in Application; implementations in
+    /// Infrastructure. If a repository is added and Infrastructure forgets
+    /// to register it, this test catches it before runtime.
+    /// </summary>
     [Fact]
     public void Provider_ShouldResolveEveryRepositoryContract()
     {
+        // Step 1 — Build the container.
         using var provider = BuildProvider();
 
-        // Repository contracts live in Application; implementations in
-        // Infrastructure. If a repository is added and Infrastructure forgets
-        // to register it, this test catches it before runtime.
-        provider.GetService<ISubmittalRepository>().Should().NotBeNull();
-        provider.GetService<IProjectRepository>().Should().NotBeNull();
-        provider.GetService<ICompanyRepository>().Should().NotBeNull();
-        provider.GetService<ISpecSectionRepository>().Should().NotBeNull();
-        provider.GetService<IUserRepository>().Should().NotBeNull();
+        // Step 2 — Assert every repository contract resolves.
+        AssertAllResolvable(provider,
+            typeof(ISubmittalRepository),
+            typeof(IProjectRepository),
+            typeof(ICompanyRepository),
+            typeof(ISpecSectionRepository),
+            typeof(IUserRepository));
     }
 
+    // ── Helpers ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Asserts every type in <paramref name="types"/> resolves from
+    /// <paramref name="provider"/>. Resolution exercises the full constructor
+    /// dependency graph — a type that is registered but whose dependencies
+    /// aren't will throw here.
+    /// </summary>
+    private static void AssertAllResolvable(IServiceProvider provider, params Type[] types)
+    {
+        foreach (var type in types)
+        {
+            provider.GetService(type).Should().NotBeNull(
+                $"{type.Name} must be registered — its constructor dependency " +
+                "graph must be resolvable");
+        }
+    }
+
+    /// <summary>
+    /// Builds a minimal DI container with Infrastructure + Application
+    /// registrations and a test-friendly configuration. The connection string
+    /// points at a non-existent database — registration does not connect
+    /// eagerly, so this is fine for pure service-resolution tests.
+    /// </summary>
     private static ServiceProvider BuildProvider()
     {
         var configuration = new ConfigurationBuilder()

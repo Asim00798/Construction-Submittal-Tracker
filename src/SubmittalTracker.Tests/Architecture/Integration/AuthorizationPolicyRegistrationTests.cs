@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SubmittalTracker.Application.DependencyInjection;
-using SubmittalTracker.Application.Users.Contracts;
 using SubmittalTracker.Domain.Users.Enums;
 using SubmittalTracker.Infrastructure.DependencyInjection;
 using SubmittalTracker.Web.Extensions;
