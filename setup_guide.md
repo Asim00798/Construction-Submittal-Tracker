@@ -210,6 +210,44 @@ ASP.NET Core automatically loads this file when `ASPNETCORE_ENVIRONMENT=Developm
 | `App.Version` | `1.0.0` | Rendered in every log event as `Version` property. Bump on release. |
 | `AllowedHosts` | `*` | Accepts any host header. In production, set to the site's actual hostname (e.g., `submittals.example.com`) to prevent host-header attacks. |
 
+### 6. Test Configuration (`appsettings.Test.json`)
+
+Automated tests run against their own configuration, kept separate from development. Create `SubmittalTracker.Web/appsettings.Test.json`. It is loaded only when the environment is `Test`.
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=SubmittalTrackerDB_Test;Trusted_Connection=True;TrustServerCertificate=True;"
+  },
+  "FileStorage": {
+    "RootPath": "C:\\SubmittalTracker\\storage-test"
+  },
+  "Identity": {
+    "Seed": {
+      "AdminEmail": "",
+      "AdminPassword": "",
+      "AdminDisplayName": "Test Administrator"
+    }
+  },
+  "Serilog": {
+    "MinimumLevel": {
+      "Default": "Warning"
+    }
+  }
+}
+```
+
+**Rules for the test configuration:**
+
+- **Use a separate database.** The database name must end in `_Test`. Never point tests at the development or production database, because test runs may create and remove data.
+- **Use a separate file storage path.** `FileStorage:RootPath` must not point at the development storage directory.
+- **Leave the identity seed empty** unless a test specifically needs a seeded administrator. Tests that need users should create them directly.
+- **Keep test output quiet.** The `Serilog` minimum level of `Warning` is optional, but it keeps test runs readable.
+- **Set the environment for test runs:** `ASPNETCORE_ENVIRONMENT=Test`. Without it, the test host loads the development configuration instead.
+- **Never publish this file.** `appsettings.Test.json` must not be included in any production build or deployment.
+
+> **Note:** these keys mirror the base configuration above. Confirm them against the test project's host setup before relying on them.
+
 ---
 
 ## Database Setup
@@ -387,6 +425,7 @@ Before deploying to a real environment:
 - [ ] `App.Name` correct
 - [ ] Environment is `Production` (`ASPNETCORE_ENVIRONMENT=Production`)
 - [ ] `appsettings.Production.json` (if used) contains only non-sensitive overrides
+- [ ] `appsettings.Test.json` is not included in the published output
 - [ ] Serilog `MinimumLevel.Default` is `Information` (not `Debug`)
 
 ### Database

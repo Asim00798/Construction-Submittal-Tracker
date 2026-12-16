@@ -53,9 +53,10 @@ The full specification lives in [`docs/`](./docs/). Start with the document that
 ```text
 SubmittalTracker.sln
 ├── SubmittalTracker.Domain/            Business model, framework-free
-├── SubmittalTracker.Application/       Orchestration, contracts, DTOs, framework-free
+├── SubmittalTracker.Application/       Orchestration, contracts, DTOs
 ├── SubmittalTracker.Infrastructure/    DbContext, EF configs, Identity, repositories, file storage
 ├── SubmittalTracker.Web/               Controllers, views, view models, composition root
+├── SubmittalTracker.Tests/             (Unit, Integration) tests, Xunit framework
 └── docs/                               Full specification set
 ```
 
@@ -68,13 +69,13 @@ Each layer is organized into six business modules (Submittals, Projects, Users, 
 | Layer | Status |
 |---|---|
 | Domain | Complete |
-| Application | In progress |
-| Infrastructure | In progress |
-| Web | Placeholder |
-| Test suite | Pending |
+| Application | Complete |
+| Infrastructure | Complete |
+| Web | Complete |
+| Test suite | Complete |
 
 ---
 
 ## License
 
-TBD.
+MIT.
