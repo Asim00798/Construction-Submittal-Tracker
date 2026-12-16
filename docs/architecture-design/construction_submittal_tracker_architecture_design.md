@@ -1,5 +1,8 @@
 # Construction Submittal Tracker
+
 ## Architecture Design Document
+
+---
 
 | Document Information | Details |
 |---|---|
@@ -16,31 +19,35 @@
 
 ## Table of Contents
 
-1. Document Overview
-2. Architectural Overview
-3. Application Layers and Boundaries
-4. Dependency Direction
-5. Data Access Strategy
-6. Authentication and Authorization
-7. Cross-Cutting Concerns
-8. External Integrations
-9. Presentation Layer
-10. Application Layer
-11. Domain Layer
-12. Infrastructure Layer
-13. Deployment Architecture
-14. Quality Attributes
-15. Conclusion
+1. [Document Overview](#1-document-overview)
+2. [Architectural Overview](#2-architectural-overview)
+3. [Application Layers and Boundaries](#3-application-layers-and-boundaries)
+4. [Dependency Direction](#4-dependency-direction)
+5. [Data Access Strategy](#5-data-access-strategy)
+6. [Authentication and Authorization](#6-authentication-and-authorization)
+7. [Cross-Cutting Concerns](#7-cross-cutting-concerns)
+8. [External Integrations](#8-external-integrations)
+9. [Presentation Layer](#9-presentation-layer)
+10. [Application Layer](#10-application-layer)
+11. [Domain Layer](#11-domain-layer)
+12. [Infrastructure Layer](#12-infrastructure-layer)
+13. [Deployment Architecture](#13-deployment-architecture)
+14. [Quality Attributes](#14-quality-attributes)
+15. [Conclusion](#15-conclusion)
 
 ---
 
 ## 1. Document Overview
+
+---
 
 ### 1.1 Purpose
 
 This document defines the architectural design of the Construction Submittal Tracker. It establishes the system's structural design — the layering, module decomposition, layer responsibilities, dependency rules, persistence ownership, authentication and authorization approach, and cross-cutting concern placement.
 
 It translates the requirements (TRD v1.3), the domain behavior (Domain Model v1.1), and the persistence structure (Data Model v1.1) into an implementable code organization.
+
+---
 
 ### 1.2 Scope
 
@@ -63,6 +70,8 @@ It translates the requirements (TRD v1.3), the domain behavior (Domain Model v1.
 - Deployment procedures, CI/CD pipelines, monitoring setup — Deployment & Operations Document.
 - Database schema — Data Model Document.
 
+---
+
 ### 1.3 References
 
 | Reference | Purpose |
@@ -74,6 +83,8 @@ It translates the requirements (TRD v1.3), the domain behavior (Domain Model v1.
 
 Where this document appears to contradict any of the above, the upstream document wins.
 
+---
+
 ### 1.4 Audience
 
 - **Developers** — will build against this document, with concrete interface and class designs provided by the Technical Design Document.
@@ -83,6 +94,8 @@ Where this document appears to contradict any of the above, the upstream documen
 ---
 
 ## 2. Architectural Overview
+
+---
 
 ### 2.1 Architectural Style
 
@@ -113,6 +126,8 @@ Both apply simultaneously. Modules are logical units within each layer, not sepa
 - No DDD aggregates, domain events, or aggregate roots. Modules are a structural decomposition pattern; persistence contracts are an access pattern; neither introduces DDD tactical patterns.
 - No project-per-module. Modules are namespace-based within the four projects — not separate class libraries.
 
+---
+
 ### 2.2 Architectural Principles
 
 | # | Principle |
@@ -128,6 +143,8 @@ Both apply simultaneously. Modules are logical units within each layer, not sepa
 | **AP-09** | Self-contained application — no external business integrations (no email, no external APIs). Cloud hosting infrastructure is permitted and is distinct from business integrations. |
 | **AP-10** | Module boundaries — code is horizontally decomposed into capability-aligned modules within each layer. Modules expose a public surface and hide internal types. Cross-module access follows the rules in §3.7 and is enforced by internal visibility plus architecture tests. |
 | **AP-11** | Dependency inversion for persistence — Application depends only on Domain and on its own contracts. Infrastructure depends on Application and Domain to provide implementations. No Application-to-Infrastructure dependency. |
+
+---
 
 ### 2.3 Architectural Drivers
 
@@ -148,6 +165,8 @@ Both apply simultaneously. Modules are logical units within each layer, not sepa
 | **AD-13** | Explicit module boundaries | Project design decisions | Namespace-based modules with public/internal surfaces and architecture-test enforcement (§3.7) |
 | **AD-14** | Persistence contract ownership | Project design decisions | Application defines persistence contracts; Infrastructure implements them (§5) |
 | **AD-15** | Testability without EF Core | Project design decisions | Application testable with test doubles; no dependency on EF Core for Application tests |
+
+---
 
 ### 2.4 System Context
 
@@ -179,6 +198,8 @@ Single web application accessed by the tenant organization's staff — the staff
 **Hosting infrastructure:** The application may be hosted on IIS or Azure App Service. Cloud hosting services (secret storage, blob storage, observability) are deployment concerns, not business integrations. See §13.
 
 **Authentication boundary:** ASP.NET Core Identity users are the only principals. No federated identity, no SSO, no external OAuth.
+
+---
 
 ### 2.5 High-Level Component Diagram
 
@@ -230,6 +251,8 @@ Single web application accessed by the tenant organization's staff — the staff
 
 ## 3. Application Layers and Boundaries
 
+---
+
 ### 3.1 Layer Inventory
 
 | Layer | Project | Purpose |
@@ -238,6 +261,8 @@ Single web application accessed by the tenant organization's staff — the staff
 | **Application** | SubmittalTracker.Application | Feature services, DTOs, persistence contracts, cross-entity orchestration |
 | **Domain** | SubmittalTracker.Domain | Entities, value objects, enumerations, invariants — framework-free |
 | **Infrastructure** | SubmittalTracker.Infrastructure | Persistence implementation, Identity, file storage, composition root |
+
+---
 
 ### 3.2 Layer Responsibilities
 
@@ -284,6 +309,8 @@ Single web application accessed by the tenant organization's staff — the staff
 
 **Does not:** contain business logic, expose its internal types to Application, or reference Presentation.
 
+---
+
 ### 3.3 Layer Boundaries
 
 | Boundary | Enforcement |
@@ -294,6 +321,8 @@ Single web application accessed by the tenant organization's staff — the staff
 | Infrastructure ↛ Presentation | SubmittalTracker.Infrastructure has no reference to SubmittalTracker.Web. |
 | Domain ↛ Everything | SubmittalTracker.Domain has no project references and no framework packages. |
 
+---
+
 ### 3.4 What Belongs in Each Layer
 
 | Concern | Layer |
@@ -302,6 +331,8 @@ Single web application accessed by the tenant organization's staff — the staff
 | Feature services, DTOs, cross-entity rule enforcement, persistence and cross-cutting contracts | Application |
 | Entities, value objects, enumerations, invariants, state machine, domain exceptions | Domain |
 | DbContext, entity configurations, migrations, persistence implementations, Identity integration, file storage implementation, composition root | Infrastructure |
+
+---
 
 ### 3.5 What Does Not Belong in Each Layer
 
@@ -312,6 +343,8 @@ Single web application accessed by the tenant organization's staff — the staff
 | Domain | Framework types, persistence types, application services |
 | Infrastructure | Business logic, controllers, view models, cross-entity orchestration |
 
+---
+
 ### 3.6 Layer Interaction Patterns
 
 **Presentation → Application:** Controllers bind HTTP requests to typed inputs, invoke the corresponding feature service, and map the returned DTO to a view model. Controllers never access persistence — reads and writes both go through Application services.
@@ -321,6 +354,8 @@ Single web application accessed by the tenant organization's staff — the staff
 **Infrastructure → Application:** Infrastructure implements the Application's contracts. It never calls Application services.
 
 **No layer calls Presentation.**
+
+---
 
 ### 3.7 Module Organization (Modular Monolith)
 
@@ -392,6 +427,8 @@ A six-module × four-layer decomposition would produce 24 class library projects
 
 ## 4. Dependency Direction
 
+---
+
 ### 4.1 Dependency Rules
 
 | Rule | Description | Enforcement |
@@ -404,6 +441,8 @@ A six-module × four-layer decomposition would produce 24 class library projects
 | **DR-06** | No framework leakage into Domain or Application | Domain has no `Microsoft.*` packages. Application has no persistence-framework packages. |
 | **DR-07** | Module boundary rules | Modules may reference other modules' public types, never internal types; entities are referenced across modules by ID only; cross-module reads go through the other module's public Application contracts. |
 | **DR-08** | Dependency inversion for persistence | Application defines persistence contracts; Infrastructure implements them. Never the reverse. |
+
+---
 
 ### 4.2 Layer Dependency Diagram
 
@@ -436,6 +475,8 @@ A six-module × four-layer decomposition would produce 24 class library projects
 
 **Composition root responsibilities:** The composition root (in Presentation) is the only place that references Infrastructure. It calls Infrastructure's composition-root extension method to register the persistence implementation, Identity integration, file-storage implementation, and any other Infrastructure-provided service. Application's contracts are then available throughout the application via DI, implemented by Infrastructure.
 
+---
+
 ### 4.3 Cross-Cutting Dependency Handling
 
 | Concern | Contract owner | Implementation owner | Injection target |
@@ -449,12 +490,16 @@ A six-module × four-layer decomposition would produce 24 class library projects
 
 None of these are injected into Domain entities. Cross-cutting services are passed as method parameters where a domain entity needs them.
 
+---
+
 ### 4.4 Framework Independence Requirements
 
 - **Domain layer:** no `Microsoft.*` packages; no third-party packages.
 - **Application layer:** may reference SubmittalTracker.Domain and cross-cutting abstractions from the .NET base libraries. No persistence-framework package. No EF Core. No Identity.
 - **Infrastructure layer:** references SubmittalTracker.Application, SubmittalTracker.Domain, EF Core (provider and tooling), ASP.NET Core Identity EF Core store, and any file-storage-related packages.
 - **Presentation layer:** references ASP.NET Core packages and the Application and Infrastructure projects.
+
+---
 
 ### 4.5 Enforcement Mechanisms
 
@@ -475,6 +520,8 @@ None of these are injected into Domain entities. Cross-cutting services are pass
 
 ## 5. Data Access Strategy
 
+---
+
 ### 5.1 Persistence Approach
 
 Persistence contracts owned by Application, implemented by Infrastructure, over EF Core and SQL Server.
@@ -488,9 +535,13 @@ This structure makes the Application layer testable without a database and enabl
 
 The specific contract identifiers, method signatures, and per-module granularities are defined in the Technical Design Document. This document specifies the boundary and its responsibilities.
 
+---
+
 ### 5.2 Domain Entities vs Persistence Entities
 
 Domain entities are the persistence targets — mapped via entity configurations in Infrastructure. No persistence attributes on domain classes. The domain classes remain persistence-ignorant.
+
+---
 
 ### 5.3 The Persistence Boundary
 
@@ -511,6 +562,8 @@ Infrastructure implements these contracts. The DbContext, entity configurations,
 
 The specific contracts (their names, signatures, and per-module granularity) are defined in the Technical Design Document.
 
+---
+
 ### 5.4 The Persistence Implementation
 
 Infrastructure provides all persistence implementations. This includes:
@@ -529,6 +582,8 @@ Infrastructure provides all persistence implementations. This includes:
 - Migrations are applied as an explicit deployment step (see §13.3), not auto-applied at application startup.
 - Persistence implementations are the only place persistence-framework types appear. No Application type references them.
 
+---
+
 ### 5.5 Query Strategy
 
 Two patterns, both through the persistence boundary:
@@ -538,6 +593,8 @@ Two patterns, both through the persistence boundary:
 
 Application's services combine these: write operations use entity persistence contracts plus the unit of work; read operations use query contracts.
 
+---
+
 ### 5.6 Transaction Boundaries
 
 One transaction per Application service method that mutates state. A single save through the unit-of-work contract for single-entity changes; an explicit transaction scope through the unit-of-work contract for cross-entity operations.
@@ -545,6 +602,8 @@ One transaction per Application service method that mutates state. A single save
 **Retry safety** — when Infrastructure's persistence provider has transient-failure retry enabled, the unit-of-work contract's explicit transaction scope must be retry-safe. Infrastructure is responsible for this; Application is not.
 
 **Cross-module transactions** — a single Application service method may read across modules via their public persistence contracts and write to its own module's entities. The transaction spans the entire method.
+
+---
 
 ### 5.7 Concurrency Handling
 
@@ -558,9 +617,13 @@ Row-versioning does **NOT** protect multi-row business invariants. Examples wher
 
 **Concurrency conflict handling** — Infrastructure surfaces persistence-provider concurrency conflicts as an Application-defined concurrency exception. Application services may retry (when the operation is safe to retry) or propagate the conflict to the user; Presentation maps the conflict to an HTTP 409 response.
 
+---
+
 ### 5.8 Migration Strategy
 
 Migrations live in Infrastructure alongside the DbContext and entity configurations. They are applied as an explicit deployment step (see §13.3), not auto-applied at application startup.
+
+---
 
 ### 5.9 ASP.NET Core Identity Integration
 
@@ -581,11 +644,15 @@ No federated identity, no SSO, no external OAuth.
 
 ## 6. Authentication and Authorization
 
+---
+
 ### 6.1 Authentication Mechanism
 
 Cookie-based authentication via ASP.NET Core Identity. Server-rendered MVC, not SPA.
 
 Configuration covers password policy, lockout, cookie security attributes, and session idle expiry, per the Requirements Document. Configuration details belong to the Technical Design Document; the architectural constraint is that authentication uses cookie-based Identity and no other mechanism in v1.
+
+---
 
 ### 6.2 Authorization Model
 
@@ -601,6 +668,8 @@ Authorization is checked in three places, with distinct responsibilities:
 
 1. **Role check** — the user's business role must match the operation.
 2. **Project membership check** — the user must be a member of the project the resource belongs to (except System Administrator, per RD TR-FR-008).
+
+---
 
 ### 6.3 Role and Project Membership Enforcement
 
@@ -620,6 +689,8 @@ Authorization is checked in three places, with distinct responsibilities:
 
 **System Administrator exception:** bypasses the project membership check (RD TR-FR-008).
 
+---
+
 ### 6.4 Policies and Requirements
 
 Named authorization policies are registered in the composition root, one per required role and one for project membership.
@@ -628,9 +699,13 @@ Named authorization policies are registered in the composition root, one per req
 
 The handler is a cross-cutting authorization component, not a module-internal component. It intentionally reads across the Users and Projects modules through their public contracts — an authorized exception to the DR-07 rule, enforced by an architecture test exemption.
 
+---
+
 ### 6.5 Resource-Based Authorization
 
 For resource-specific checks (e.g., "can this user acknowledge this submittal?"), the controller or the Application service invokes ASP.NET Core's resource-based authorization with the resource and policy. This allows fine-grained checks that depend on the specific resource instance, not just on the user's global role.
+
+---
 
 ### 6.6 User Provisioning Flow
 
@@ -643,6 +718,8 @@ For resource-specific checks (e.g., "can this user acknowledge this submittal?")
 5. The user logs in and may change their password.
 
 No self-registration (BM §7.4, §13.2 C7). No invitation email. No forced password change on first login.
+
+---
 
 ### 6.7 Security Boundaries
 
@@ -659,6 +736,8 @@ No self-registration (BM §7.4, §13.2 C7). No invitation email. No forced passw
 
 ## 7. Cross-Cutting Concerns
 
+---
+
 ### 7.1 Logging and Observability
 
 Structured logging through the .NET logging abstractions. Log levels: Information (business events), Warning (recoverable anomalies, concurrency conflicts, authorization failures), Error (unmapped exceptions), Debug (development only).
@@ -668,6 +747,8 @@ Structured fields include request identifier, user identifier, entity type, and 
 Sinks: console in development, file in production, optionally an external sink in deployments that require it.
 
 Application services log business events. Domain entities do not log; they throw exceptions.
+
+---
 
 ### 7.2 Error Handling
 
@@ -681,6 +762,8 @@ Application services log business events. Domain entities do not log; they throw
 
 No stack traces shown to users in production.
 
+---
+
 ### 7.3 Validation Strategy
 
 - **Input format validation** — Presentation, on view models.
@@ -688,6 +771,8 @@ No stack traces shown to users in production.
 - **Cross-entity validation** — Application services, before invoking domain methods.
 
 Server-side only; client-side is convenience.
+
+---
 
 ### 7.4 File Storage
 
@@ -705,6 +790,8 @@ Server-side only; client-side is convenience.
 
 **Partial-failure handling:** the Application service saves the file before persisting the associated entity. If the file save succeeds and the database commit fails, an orphan file is left on disk (not visible to users). If the file save fails, no entity is persisted. This ordering prevents dangling database references to missing files.
 
+---
+
 ### 7.5 In-Application Reminder Surface
 
 No background jobs. Reminders are queried at request time.
@@ -720,9 +807,13 @@ The dashboard service composes these from other modules' public query contracts.
 
 **Deferred (out of v1):** email delivery, scheduled jobs, push notifications.
 
+---
+
 ### 7.6 Configuration Management
 
 Configuration is provided through environment variables, secret storage (production), and environment-specific configuration files. Configuration sections cover connection strings, file storage options, identity options, and reminder thresholds. Configuration values are validated at startup (fail-fast).
+
+---
 
 ### 7.7 Audit and History
 
@@ -742,11 +833,15 @@ Optional database permissions or triggers can provide defense-in-depth.
 
 ## 8. External Integrations
 
+---
+
 ### 8.1 External System Context
 
 No business integrations in v1. The application does not call external business systems: no email, no external APIs, no message queues, no third-party document management.
 
 Cloud hosting services are deployment infrastructure, not business integrations. They are selected at deployment time via configuration and do not require changes to the application's business logic.
+
+---
 
 ### 8.2 Excluded Business Integrations (v1)
 
@@ -757,9 +852,13 @@ Cloud hosting services are deployment infrastructure, not business integrations.
 - Payment services
 - External business APIs
 
+---
+
 ### 8.3 Future Integration Points
 
 When integrations are added, they become new contracts in Application with implementations in Infrastructure. None of these require changes to Domain or to existing Application service logic. A future integration would be a new module following the same rules.
+
+---
 
 ### 8.4 Integration Boundaries
 
@@ -769,9 +868,13 @@ When integrations are added, an anti-corruption layer sits in Infrastructure. Ap
 
 ## 9. Presentation Layer
 
+---
+
 ### 9.1 MVC Structure
 
 Controllers and view-model folders are aligned with module names (one controller folder per module, one view-model folder per module). This is naming convention, not enforced structure — the Web layer's modules are less strictly bounded than those in Domain and Application, because controllers are thin and the risk of cross-module contamination is low.
+
+---
 
 ### 9.2 Controllers and Actions
 
@@ -783,13 +886,19 @@ Controllers do not access persistence directly — for anything. Not even for lo
 
 Enforce "no persistence in controllers" via code review and (optionally) an architecture test that asserts no Presentation type has a persistence or DbContext parameter.
 
+---
+
 ### 9.3 View Models
 
 Input view models for form validation; output view models for display shaping. Mapping between DTOs and view models happens in the controller. View models are never shared with Application.
 
+---
+
 ### 9.4 Razor View Organization
 
 Views are organized by controller. A shared layout provides common chrome. Anti-forgery tokens are generated by Razor form helpers and validated by the framework on state-changing requests — both are required; generation alone is insufficient.
+
+---
 
 ### 9.5 Client-Side Assets and Styling
 
@@ -798,6 +907,8 @@ Bootstrap 5, jQuery (for Bootstrap plugins and validation), no SPA, no TypeScrip
 ---
 
 ## 10. Application Layer
+
+---
 
 ### 10.1 Service Shape — Feature-Based
 
@@ -814,15 +925,21 @@ One service class per feature, containing read and write methods. Each service b
 
 No CQRS. No MediatR. Services registered in DI and injected directly.
 
+---
+
 ### 10.2 Method Parameters and Result Types
 
 - Simple parameters when the list is short (identifiers, current-user context, an optional date).
 - Parameter objects when the list is long.
 - Return DTOs, paged results, or result objects.
 
+---
+
 ### 10.3 Cross-Entity Rule Enforcement
 
 Each Application service checks the cross-entity rules defined in the Domain Model before invoking domain methods. Cross-module reads go through the other module's public contracts. Role + membership enforcement is also applied via authorization.
+
+---
 
 ### 10.4 State Transition Coordination
 
@@ -834,11 +951,15 @@ The Application service orchestrates each transition:
 4. Persist the entire entity graph (including the audit record) through the unit-of-work contract.
 5. Log the business event.
 
+---
+
 ### 10.5 DTOs and Mapping
 
 DTOs are immutable data containers with no behavior. Read DTOs are produced by query contracts via direct projection. Entity-to-DTO mapping uses static factory methods or direct construction. No AutoMapper.
 
 DTOs are organized per module. Cross-module DTOs are part of the source module's public surface.
+
+---
 
 ### 10.6 Persistence Contract Responsibilities (Scope)
 
@@ -852,6 +973,8 @@ Application owns the persistence contracts it requires, but the specific contrac
 - **User provisioning** — atomic creation across Identity and business-user stores.
 
 The specific pattern (repository, unit of work, query services) and the rationale are captured in ADR-0003.
+
+---
 
 ### 10.7 Runtime Interaction Flows
 
@@ -906,6 +1029,8 @@ Full sequence diagrams belong in the Technical Design Document.
 
 ## 11. Domain Layer
 
+---
+
 ### 11.1 Domain Class Organization
 
 Organized by module and, within each module, by concept:
@@ -917,17 +1042,25 @@ Organized by module and, within each module, by concept:
 - **Users module** — User, UserRole, UserStatus.
 - **Common** — domain exception base and shared abstractions.
 
+---
+
 ### 11.2 Framework Independence
 
 Domain has no `Microsoft.*` or third-party packages. Testable in isolation.
+
+---
 
 ### 11.3 Domain Exception Model
 
 A base domain exception with specific subtypes for invariant violations, invalid state transitions, precondition failures, and value-object validation failures. No deeper hierarchy. Domain exceptions are never caught inside Domain.
 
+---
+
 ### 11.4 Value Object Implementation
 
 Value objects are immutable, validate in constructor, and define value equality. Design details per Domain Model §5.
+
+---
 
 ### 11.5 Invariant Enforcement Location
 
@@ -943,6 +1076,8 @@ Value objects are immutable, validate in constructor, and define value equality.
 
 The Application layer never constructs these audit records directly. The unit of work persists the entity graph and its appended records atomically.
 
+---
+
 ### 11.6 Cross-Module Domain Reference Rules
 
 - A Domain entity may hold an identifier reference to another module's entity (e.g., `Submittal.ProjectId`), but must not hold an object reference to another module's entity.
@@ -955,6 +1090,8 @@ Enforcement is via architecture tests.
 
 ## 12. Infrastructure Layer
 
+---
+
 ### 12.1 Infrastructure Components
 
 Infrastructure provides:
@@ -965,29 +1102,41 @@ Infrastructure provides:
 - **File storage implementation** — local filesystem in v1; optional alternative implementations.
 - **Composition root** — a DI extension method that wires all implementations into the container, called only from the Presentation's composition root.
 
+---
+
 ### 12.2 DbContext and Entity Configuration
 
 The DbContext owns all entity sets and applies all entity configurations. Entity configurations describe table names, columns, keys, foreign keys, constraints, indexes, value-object mappings, enum-to-string conversions, and row-version concurrency tokens, per the Data Model.
 
 The DbContext is registered with scoped lifetime, matching the request scope.
 
+---
+
 ### 12.3 Persistence Implementations
 
 Each persistence implementation wraps the DbContext and provides the operations defined by its Application-owned contract. Persistence implementations do not expose `IQueryable` to Application. They do not own transaction boundaries — persistence is committed through the unit-of-work contract.
+
+---
 
 ### 12.4 Unit of Work Implementation
 
 The unit-of-work implementation wraps the DbContext and provides transaction scope and change persistence. It exposes an execution-strategy-aware mechanism for explicit transactions so that transient-failure retry is safe.
 
+---
+
 ### 12.5 File Storage Implementation
 
 The file-storage implementation writes to a configured root outside the web root. Reads verify the resolved path stays within the root. Storage names are server-generated. Deletion removes the file. The implementation can be swapped for an alternative (e.g., cloud storage) at the composition root without changing Application.
+
+---
 
 ### 12.6 Identity Implementation
 
 The Identity user type extends the framework's user base with a Guid key. The Identity user store uses EF Core. The user-provisioning implementation coordinates Identity user creation with business-user creation atomically. The current-user implementation reads the authenticated principal from the HTTP context and loads the business user.
 
 Identity roles are not used; the business user's role is authoritative.
+
+---
 
 ### 12.7 Composition Root
 
@@ -997,9 +1146,13 @@ The composition root is a DI extension method provided by Infrastructure. It reg
 
 ## 13. Deployment Architecture
 
+---
+
 ### 13.1 Deployment Topology
 
 Single application instance. SQL Server. File storage (local disk or cloud blob storage, depending on host).
+
+---
 
 ### 13.2 Environment Configuration
 
@@ -1007,9 +1160,13 @@ Single application instance. SQL Server. File storage (local disk or cloud blob 
 - **Staging** — production-like configuration, secret storage, real database.
 - **Production** — production database, secret storage, production file storage.
 
+---
+
 ### 13.3 Database Connectivity
 
 SQL Server 2019+. Retry on transient failures enabled at the persistence layer. Migrations applied as an explicit deployment step.
+
+---
 
 ### 13.4 Application Hosting
 
@@ -1025,6 +1182,8 @@ SQL Server 2019+. Retry on transient failures enabled at the persistence layer. 
 
 No containerization in v1.
 
+---
+
 ### 13.5 Single-Tenant Deployment Model
 
 One deployment = one tenant. One database, one file storage root. No tenant identification, no tenant routing.
@@ -1032,6 +1191,8 @@ One deployment = one tenant. One database, one file storage root. No tenant iden
 ---
 
 ## 14. Quality Attributes
+
+---
 
 ### 14.1 Performance
 
@@ -1043,6 +1204,8 @@ One deployment = one tenant. One database, one file storage root. No tenant iden
 
 **Target:** P95 page render < 1.5 s at 10,000 submittals, 50 concurrent users.
 
+---
+
 ### 14.2 Reliability and Recoverability
 
 - Row-versioning for per-row optimistic concurrency.
@@ -1051,17 +1214,25 @@ One deployment = one tenant. One database, one file storage root. No tenant iden
 - Recoverability: scheduled database backups. File storage backup per hosting choice. Recovery targets documented in Deployment & Operations.
 - Residual risk: multi-row business invariants (e.g., the current revision reference) are not enforced by row-versioning; they are enforced by Application service logic. Periodic reconciliation (out of v1 scope) can detect drift.
 
+---
+
 ### 14.3 Scalability
 
 Single instance in v1. Scaling to multiple instances would require shared session state (already stateless), shared file storage (blob rather than local disk), and connection pooling (already in place). None are designed in v1, but the file-storage contract anticipates the migration.
+
+---
 
 ### 14.4 Observability
 
 Structured logging with request correlation, business event logging, and a health endpoint. No external observability sink in v1.
 
+---
+
 ### 14.5 Security
 
 Authentication via cookie-based Identity. Authorization via policies and custom handlers reading the business user role. CSRF protection via token generation and validation. SQL injection prevented by parameterized queries at the persistence layer. XSS prevented by output encoding. File uploads protected by content-type allowlist, signature check, size limit, path traversal prevention, and authorization on download. Secrets in secret storage. HTTPS enforced in production.
+
+---
 
 ### 14.6 Maintainability
 
@@ -1072,6 +1243,8 @@ Authentication via cookie-based Identity. Authorization via policies and custom 
 - Feature-based organization.
 - No magic — no MediatR, no AutoMapper, no DDD aggregates, no domain events.
 
+---
+
 ### 14.7 Testability
 
 - **Domain unit tests** — pure, fast, no infrastructure.
@@ -1079,6 +1252,8 @@ Authentication via cookie-based Identity. Authorization via policies and custom 
 - **Infrastructure integration tests** — persistence implementations tested against a real SQL Server (LocalDB or containerized). Verify persistence behavior and mapping correctness.
 - **End-to-end tests** — full request flow tested against a test database.
 - **Architecture tests** — verify layer rules and module boundary rules. Run as part of the standard test suite.
+
+---
 
 ### 14.8 Data Integrity
 
@@ -1092,6 +1267,8 @@ Authentication via cookie-based Identity. Authorization via policies and custom 
 ---
 
 ## 15. Conclusion
+
+---
 
 This document defines the architectural design of the Construction Submittal Tracker.
 
