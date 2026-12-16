@@ -7,6 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Remove="appsettings.Test.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="appsettings.Test.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SubmittalTracker.Application\SubmittalTracker.Application.csproj" />
     <ProjectReference Include="..\SubmittalTracker.Infrastructure\SubmittalTracker.Infrastructure.csproj" />
 	  <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.0">

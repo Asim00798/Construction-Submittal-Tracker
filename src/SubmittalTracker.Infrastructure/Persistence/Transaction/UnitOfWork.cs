@@ -27,6 +27,13 @@ namespace SubmittalTracker.Infrastructure.Persistence.Transaction;
 /// should either be idempotent or handle the exception at the HTTP layer. A richer
 /// retry mechanism can be added in Phase 13 alongside operational observability.
 /// </para>
+/// <para>
+/// <b>Cancellation semantics:</b> rollback runs with <see cref="CancellationToken.None"/>.
+/// Passing the (possibly cancelled) caller token would cause <c>RollbackAsync</c> to
+/// throw <c>OperationCanceledException</c> before the rollback executes — leaving the
+/// transaction open and masking the original exception with a secondary one. Rollback
+/// is cleanup; it must complete regardless of the application's cancellation state.
+/// </para>
 /// </remarks>
 public sealed class UnitOfWork : IUnitOfWork
 {
@@ -51,7 +58,8 @@ public sealed class UnitOfWork : IUnitOfWork
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            // Rollback runs with CancellationToken.None — see the XML remark above.
+            await tx.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

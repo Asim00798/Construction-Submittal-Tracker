@@ -16,6 +16,16 @@ namespace SubmittalTracker.Infrastructure.Persistence.Interceptors;
 /// (DbContext → interceptor → ICurrentUserService → DbContext). <see cref="IHttpContextAccessor"/>
 /// is a singleton with no downstream dependencies, so the chain terminates cleanly.
 /// </para>
+/// <para>
+/// <b>No-HttpContext behavior:</b> when there is no HttpContext (seeding, tests, future
+/// background jobs) the interceptor cannot resolve a user. In that case
+/// <see cref="BaseEntity.CreatedByUserId"/> is left untouched — a pre-set value
+/// (assigned by the caller before SaveChanges) is preserved rather than nulled out.
+/// This matters for entities whose schema maps CreatedByUserId with IsRequired()
+/// (SubmittalDocument → UploadedByUserId): nulling it would violate NOT NULL.
+/// In production every request has an authenticated principal, so userId is
+/// non-null and the assignment happens exactly as before.
+/// </para>
 /// </summary>
 public sealed class BaseEntityAuditInterceptor : SaveChangesInterceptor
 {
@@ -54,7 +64,13 @@ public sealed class BaseEntityAuditInterceptor : SaveChangesInterceptor
             if (entry.State == EntityState.Added)
             {
                 entry.Entity.CreatedAt = now;
-                entry.Entity.CreatedByUserId = userId;
+
+                // Only set CreatedByUserId when an authenticated user is in scope.
+                // Overwriting a pre-set value with null would violate NOT NULL
+                // constraints (e.g., SubmittalDocuments.UploadedByUserId) on entities
+                // created outside an HTTP context (seeding, tests, background jobs).
+                if (userId is not null)
+                    entry.Entity.CreatedByUserId = userId;
             }
         }
     }

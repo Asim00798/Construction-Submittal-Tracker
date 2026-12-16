@@ -14,7 +14,7 @@ public static class CookieAuthenticationExtension
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.Name = ".SubmittalTracker.Auth";
             options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
